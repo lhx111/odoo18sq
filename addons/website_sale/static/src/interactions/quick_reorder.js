@@ -141,6 +141,10 @@ export class QuickReorder extends Interaction {
             ...(isCombo && { linked_products: linkedProducts }),
         }));
 
+        if (data.tracking_info?.length) {
+            this._trackProducts(data);
+        }
+
         data['website_sale.shorter_cart_summary'] = markup(
             data['website_sale.shorter_cart_summary']
         );
@@ -177,6 +181,14 @@ export class QuickReorder extends Interaction {
             nextInput.focus();
             nextInput.select();
         }
+    }
+
+    _trackProducts(data) {
+        document.querySelector('.oe_website_sale').dispatchEvent(
+            new CustomEvent('add_to_cart_event', {
+                detail: { currency: data.currency, items: data.tracking_info },
+            })
+        );
     }
 
 }

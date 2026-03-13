@@ -50,6 +50,18 @@ export class AddToWishlist extends Interaction {
             saveForLaterButton.classList.add('d-none');
             addedToWishListAlert.classList.remove('d-none');
         }
+
+        // GA4: fire add_to_wishlist — read tracking info from the product card (shop/snippets)
+        // or from #product_detail (product page, set when view_item_event fires).
+        const trackingEl = this.el.closest('[data-product-tracking-info]')
+            || document.querySelector('#product_detail[data-product-tracking-info]');
+        if (trackingEl) {
+            const trackingInfo = JSON.parse(trackingEl.dataset.productTrackingInfo);
+            const currency = trackingEl.dataset.productGaCurrency;
+            document.querySelector('.oe_website_sale')?.dispatchEvent(
+                new CustomEvent('add_to_wishlist_event', { detail: { trackingInfo, currency } })
+            );
+        }
     }
 
     /**
