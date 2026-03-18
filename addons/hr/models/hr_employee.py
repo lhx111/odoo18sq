@@ -68,6 +68,8 @@ class HrEmployee(models.Model):
         index=True,
         bypass_search_access=True,
     )
+    is_last_version_fixed_term = fields.Boolean(
+        compute='_compute_is_last_version_fixed_term', store=True, groups="hr.group_hr_manager")
     current_date_version = fields.Date(
         string="Current Date Employee Record",
         related="current_version_id.date_version",
@@ -707,6 +709,16 @@ class HrEmployee(models.Model):
             if employee.current_version_id != new_current_version:
                 employee.current_version_id = new_current_version
 
+    @api.depends('version_ids.date_version', 'version_ids.fixed_term', 'version_ids.active', 'active')
+    def _compute_is_last_version_fixed_term(self):
+        for employee in self:
+            active_versions = employee.version_ids.filtered('active')
+            if active_versions:
+                latest_version = active_versions.sorted('date_version', reverse=True)[0]
+                employee.is_last_version_fixed_term = latest_version.fixed_term
+            else:
+                employee.is_last_version_fixed_term = False
+
     def _cron_update_current_version_id(self):
         self.search([])._compute_current_version_id()
 
@@ -790,11 +802,21 @@ class HrEmployee(models.Model):
             if field_name not in copy_vals
         }
         version_fields = self.env['hr.version']._fields
-        copy_vals = {
+        copy_data_vals = {
             k: v
             for k, v in version_to_copy.sudo().copy_data()[0].items()
             if not (k in new_version_vals and version_fields[k].type in ['one2many', 'many2many'])
-        } | copy_vals
+        }
+        if 'contract_template_id' in values:
+            # Remove whitelist fields from the copied version's data so that the template values
+            # (applied on create via _onchange_contract_template_id) are not overridden by stale
+            # data from the source version. Only fields not already explicitly set in copy_vals are
+            # removed; those are intentional overrides that should take precedence over the template
+            copy_vals['contract_template_id'] = values['contract_template_id']
+            template_whitelist = set(self.env['hr.version']._get_whitelist_fields_from_template())
+            for field in template_whitelist - set(copy_vals):
+                copy_data_vals.pop(field, None)
+        copy_vals = copy_data_vals | copy_vals
         new_version = self.env['hr.version'].sudo().create(copy_vals).sudo(False)
         with self.env.protecting([f for f_name, f in version_fields.items() if f_name not in new_version_vals and f.copy], new_version):
             new_version.write(new_version_vals)
