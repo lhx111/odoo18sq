@@ -44,6 +44,19 @@ The automatic assignment is figured from the weight of partner levels and the ge
         'website.website_builder_assets': [
             'website_crm_partner_assign/static/src/website_builder/**/*',
         ],
+<<<<<<< 11aac5da0c0644bec0c4685768037a62fac2de2c
+||||||| 88987960ef8ef5d08d3f39be4db75659ada26564
+        'web.assets_tests': [
+            'website_crm_partner_assign/static/tests/tours/*',
+        ],
+=======
+        'html_builder.assets_inside_builder_iframe': [
+            'website_crm_partner_assign/static/src/scss/crm_partner_assign.scss',
+        ],
+        'web.assets_tests': [
+            'website_crm_partner_assign/static/tests/tours/*',
+        ],
+>>>>>>> 19fad9610d14bbbf19aafb26b7454d1118b9fee2
     },
     'author': 'Odoo S.A.',
     'license': 'LGPL-3',
