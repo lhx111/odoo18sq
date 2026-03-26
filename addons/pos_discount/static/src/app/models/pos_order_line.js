@@ -13,7 +13,8 @@ patch(PosOrderline.prototype, {
                 (this.config.tip_product_id &&
                     this.product_id.id === this.config.tip_product_id?.id) ||
                 (this.config.discount_product_id &&
-                    this.product_id.id === this.config.discount_product_id?.id)
+                    this.product_id.id === this.config.discount_product_id?.id) ||
+                this.isServiceFeeLine()
             )
         );
     },

@@ -2,6 +2,7 @@ import { Base } from "../related_models";
 import { accountTaxHelpers } from "@account/helpers/account_tax";
 import { logPosMessage } from "../../utils/pretty_console_log";
 import { formatCurrency } from "@web/core/currency";
+import { toRaw } from "@odoo/owl";
 
 const CONSOLE_COLOR = "#4EFF4D";
 
@@ -254,7 +255,7 @@ export class PosOrderAccounting extends Base {
     _constructPriceData(opts = {}) {
         const data = this._computeAllPrices(opts);
         const noDiscount = this._computeAllPrices({ baseLineOpts: { discount: 0.0 }, ...opts });
-        const currency = this.currency;
+        const currency = toRaw(this).currency;
 
         for (const key of Object.keys(data.baseLineByLineUuids)) {
             const ndData = noDiscount.baseLineByLineUuids[key].tax_details;
@@ -286,10 +287,16 @@ export class PosOrderAccounting extends Base {
      * DO NOT USE THIS METHOD OUTSIDE THIS FILE !!!
      */
     _computeAllPrices(opts = {}) {
-        const currency = this.currency;
-        const lines = opts.lines || this.lines;
-        const documentSign = this.isRefund ? -1 : 1;
-        const company = this.company;
+        // Access order-level data once (these are stable per session).
+        const rawOrder = toRaw(this);
+        const currency = rawOrder.currency;
+        const company = rawOrder.company;
+        const config = rawOrder.config;
+        const documentSign = rawOrder.isRefund ? -1 : 1;
+
+        // Unwrap lines from reactive proxy to avoid subscription tracking
+        // during the heavy tax computation loop.
+        const lines = (opts.lines || rawOrder.lines).map((l) => toRaw(l));
         const baseLines = lines.map((l) =>
             l.getBaseLine({
                 quantity: l.qty,
@@ -303,7 +310,7 @@ export class PosOrderAccounting extends Base {
 
         // Cash rounding is added only if the document needs to be globaly rounded.
         // See cash_rounding and only_round_cash_method config fields.
-        const cashRounding = this.config.cash_rounding ? this.config.rounding_method : null;
+        const cashRounding = config.cash_rounding ? config.rounding_method : null;
         const data = accountTaxHelpers.get_tax_totals_summary(baseLines, currency, company, {
             cash_rounding: cashRounding,
         });

@@ -215,6 +215,7 @@ export class PosOrderline extends PosOrderlineAccounting {
             // If each combo contains 2 qty of a product, we wanna keep this ratio after setting the new quantity on the parent product.
             comboLine.setQuantity((comboLine.qty / this.uiState.oldQty || 1) * quantity, true);
         }
+        this.order_id?.triggerRecomputeAllPrices?.();
         return true;
     }
 
@@ -415,6 +416,17 @@ export class PosOrderline extends PosOrderlineAccounting {
                 0
             ) || 0
         );
+    }
+
+    isServiceFeeApplicable() {
+        return !this.isTipLine() && !this.isServiceFeeLine();
+    }
+    isServiceFeeLine() {
+        const serviceFeeProductIds = this.models["pos.preset"]
+            .getAll()
+            .map((preset) => preset.service_fee_product_id?.id)
+            .filter(Boolean);
+        return serviceFeeProductIds.includes(this.product_id?.id);
     }
 }
 
