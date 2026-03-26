@@ -44,6 +44,8 @@ import { accountTaxHelpers } from "@account/helpers/account_tax";
 import { SnoozedProductTracker } from "@point_of_sale/app/models/utils/snooze_tracker";
 import { ScaleScreen } from "@point_of_sale/app/screens/scale_screen/scale_screen";
 import { Domain } from "@web/core/domain";
+import { PosOrderAccounting } from "@point_of_sale/app/models/accounting/pos_order_accounting";
+import { PosOrderlineAccounting } from "@point_of_sale/app/models/accounting/pos_order_line_accounting";
 
 const { DateTime } = luxon;
 export const CONSOLE_COLOR = "#F5B427";
@@ -174,6 +176,133 @@ export class PosStore extends WithLazyGetterTrap {
         });
 
         this.handleQRPaymentLines();
+
+        this.isUpdatingServiceFee = false;
+        this.debouncedUpdateServiceFee = debounce(this.updateServiceFee, 100);
+
+        this.models["pos.order.line"].addEventListener("create", ({ ids }) => {
+            const line = this.models["pos.order.line"].get(ids[0]);
+            if (line && !line?.isServiceFeeLine() && !line?.isDiscountLine) {
+                const order = line?.order_id;
+                this.debouncedUpdateServiceFee(order);
+            }
+        });
+
+        this.models["pos.order.line"].addEventListener("update", ({ id, fields }) => {
+            const fieldTargetted = fields?.some((field) =>
+                PosOrderlineAccounting.accountingFields.has(field)
+            );
+            const line = this.models["pos.order.line"].get(id);
+            if (fieldTargetted && line && !line.isServiceFeeLine() && !this._modifyingServiceFee) {
+                const order = line?.order_id;
+                if (order) {
+                    this.debouncedUpdateServiceFee(order);
+                }
+            }
+        });
+
+        this.models["pos.order"].addEventListener("update", ({ id, fields }) => {
+            const areAccountingFields = fields?.some(
+                (field) => PosOrderAccounting.accountingFields.has(field) || field === "preset_id"
+            );
+            if (areAccountingFields) {
+                const order = this.models["pos.order"].get(id);
+                if (order) {
+                    this.debouncedUpdateServiceFee(order);
+                }
+            }
+        });
+        this.getOrder() && this.debouncedUpdateServiceFee(this.getOrder());
+    }
+
+    async updateServiceFee(order = this.getOrder()) {
+        if (this.isUpdatingServiceFee || !(order?.state === "draft")) {
+            return;
+        }
+        if (!order?.preset_id?.service_fee) {
+            this.removeAllServiceFeeLines(order);
+            return;
+        }
+
+        const preset = order.preset_id;
+        const serviceFeeProduct = preset?.service_fee_product_id;
+
+        const lines = order.getOrderlines();
+        const serviceFeeApplicableLines = lines.filter((line) => !line.isServiceFeeApplicable());
+
+        if (serviceFeeApplicableLines.length === 0) {
+            this.removeAllServiceFeeLines(order);
+            return;
+        }
+
+        const baseLines = serviceFeeApplicableLines.map((line) =>
+            accountTaxHelpers.prepare_base_line_for_taxes_computation(
+                line,
+                line.prepareBaseLineForTaxesComputationExtraValues()
+            )
+        );
+
+        if (preset.x_service_fee_based_on === "pre_discount") {
+            baseLines.forEach((line) => {
+                line.discount = 0;
+            });
+        }
+
+        accountTaxHelpers.add_tax_details_in_base_lines(baseLines, order.company_id);
+        accountTaxHelpers.round_base_lines_tax_details(baseLines, order.company_id);
+
+        const amount =
+            preset.service_fee_type === "percentage"
+                ? preset.service_fee_amount * 100
+                : preset.service_fee_amount;
+
+        const serviceFeeBaseLines = accountTaxHelpers.reduce_base_lines_to_target_amount(
+            baseLines,
+            order.company_id,
+            preset.x_service_fee_type,
+            amount,
+            {
+                grouping_function: (base_line) => ({
+                    grouping_key: { product_id: serviceFeeProduct },
+                    raw_grouping_key: { product_id: serviceFeeProduct.id },
+                }),
+            }
+        );
+
+        this.removeAllServiceFeeLines(order);
+        if (serviceFeeBaseLines.length === 0) {
+            return;
+        }
+
+        this.isUpdatingServiceFee = true;
+        try {
+            const priceUnit = serviceFeeBaseLines.reduce((sum, line) => sum + line.price_unit, 0);
+            this.models["pos.order.line"].create({
+                order_id: order,
+                product_id: serviceFeeProduct,
+                price_unit: priceUnit,
+                tax_ids: serviceFeeProduct.product_tmpl_id.taxes_id.map((tax) => ["link", tax]),
+                product_tmpl_id: serviceFeeBaseLines[0]?.product_id.product_tmpl_id,
+                qty: serviceFeeBaseLines[0]?.quantity,
+                price_type: "manual",
+                course_id: order.hasCourses() ? order.getLastCourse() : undefined,
+            });
+        } finally {
+            this.isUpdatingServiceFee = false;
+        }
+    }
+
+    removeAllServiceFeeLines(order) {
+        const presets = this.models["pos.preset"].getAll();
+        const serviceFeeProductIds = presets
+            .map((preset) => preset.service_fee_product_id?.id)
+            .filter(Boolean);
+        const serviceFeeLines = order.lines.filter((line) =>
+            serviceFeeProductIds.includes(line.product_id.id)
+        );
+        for (const line of serviceFeeLines) {
+            line.delete();
+        }
     }
 
     handleQRPaymentLines() {

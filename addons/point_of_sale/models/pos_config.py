@@ -1009,7 +1009,9 @@ class PosConfig(models.Model):
         return False
 
     def _get_special_products(self):
-        return self.env.ref('point_of_sale.product_product_tip', raise_if_not_found=False) or self.env['product.product']
+        special_products = self.env.ref('point_of_sale.product_product_tip', raise_if_not_found=False)
+        special_products = special_products | self.env.ref('point_of_sale.product_product_service_fee', raise_if_not_found=False)
+        return special_products or self.env['product.product']
 
     def update_customer_display(self, order, device_uuid):
         self.ensure_one()
