@@ -7,7 +7,7 @@ from odoo import api, fields, models
 class StockQuant(models.Model):
     _inherit = 'stock.quant'
 
-    expiration_date = fields.Datetime(related='lot_id.expiration_date', store=True)
+    expiration_date = fields.Datetime(related='lot_id.expiration_date', readonly=False, store=True)
     removal_date = fields.Datetime(related='lot_id.removal_date', store=True)
     use_expiration_date = fields.Boolean(related='product_id.use_expiration_date')
     available_quantity = fields.Float(help="On hand quantity which hasn't been reserved on a transfer and is still fresh, in the default unit of measure of the product")
