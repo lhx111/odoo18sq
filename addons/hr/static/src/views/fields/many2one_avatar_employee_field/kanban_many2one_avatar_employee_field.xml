@@ -8,8 +8,16 @@
             </t>
             <t t-set-slot="autoCompleteItem" t-slot-scope="autoCompleteItemScope">
                 <span class="o_avatar_many2x_autocomplete o_avatar d-flex align-items-center">
+<<<<<<< 666eaa5400949e4652a3dea258bf019be322c6fa
                     <img class="rounded me-1" t-attf-src="/web/image/{{this.relation}}/{{autoCompleteItemScope.record.id}}/avatar_128"/>
                     <span t-out="autoCompleteItemScope.label"/>
+||||||| f17946b3bbed7372317235e0e709228a975e3ac5
+                    <img class="rounded me-1" t-attf-src="/web/image/{{relation}}/{{autoCompleteItemScope.record.id}}/avatar_128"/>
+                    <span t-out="autoCompleteItemScope.label"/>
+=======
+                    <img class="rounded me-1" t-attf-src="/web/image/{{relation}}/{{autoCompleteItemScope.record.id}}/avatar_128"/>
+                    <span class="text-truncate" t-out="autoCompleteItemScope.label"/>
+>>>>>>> a0bc618f22935214a88b59b2177765db07ef406c
                 </span>
             </t>
         </KanbanMany2One>
