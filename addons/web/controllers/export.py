@@ -18,7 +18,16 @@ except ImportError:
 from odoo import http
 from odoo.exceptions import UserError
 from odoo.http import content_disposition, request
+<<<<<<< c3f390e5bbd4f428e0e8d7d8fa264eae447b5037
 from odoo.tools import osutil
+||||||| 496b5300e522075b65c68dc58e66f9022c51bcf3
+from odoo.tools import lazy_property, osutil
+from odoo.tools.misc import xlsxwriter
+=======
+from odoo.tools import lazy_property, osutil
+from odoo.tools.misc import xlsxwriter, split_every
+from odoo.tools.constants import PREFETCH_MAX
+>>>>>>> 53412f518a52e5b27d30a9e9818980fd5178320d
 
 
 _logger = logging.getLogger(__name__)
@@ -604,8 +613,25 @@ class ExportFormat(object):
 
             response_data = self.from_group_data(fields, columns_headers, tree)
         else:
+<<<<<<< c3f390e5bbd4f428e0e8d7d8fa264eae447b5037
             export_data = records.export_data(field_names).get('datas', [])
             response_data = self.from_data(fields, columns_headers, export_data)
+||||||| 496b5300e522075b65c68dc58e66f9022c51bcf3
+            records = Model.browse(ids) if ids else Model.search(domain)
+
+            export_data = records.export_data(field_names).get('datas', [])
+            response_data = self.from_data(fields, columns_headers, export_data)
+=======
+            records = Model.browse(ids) if ids else Model.search(domain)
+
+            all_rows = []
+            for batch in split_every(PREFETCH_MAX, records.ids, Model.browse):
+                export_data = batch.export_data(field_names).get('datas', [])
+                all_rows.extend(export_data)
+                batch.invalidate_recordset()
+
+            response_data = self.from_data(fields, columns_headers, all_rows)
+>>>>>>> 53412f518a52e5b27d30a9e9818980fd5178320d
 
         _logger.info(
             "User %d exported %d %r records from %s. Fields: %s. %s: %s",
