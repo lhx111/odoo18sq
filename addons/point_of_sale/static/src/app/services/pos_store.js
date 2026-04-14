@@ -1048,6 +1048,7 @@ export class PosStore extends WithLazyGetterTrap {
                     decimalAccuracy,
                     values.product_id.getTaxDetails({ overridedValues }).total_included
                 );
+                this.sendOrderToCustomerDisplay();
                 const weight = await this.weighProduct();
                 if (weight) {
                     values.qty = weight;
