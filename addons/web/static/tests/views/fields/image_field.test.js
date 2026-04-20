@@ -103,6 +103,7 @@ test("ImageField is correctly rendered", async () => {
     expect(".o_field_widget[name='document'] img").toHaveCount(1, {
         message: "the widget should contain an image",
     });
+    // XXX test with include_binary_value
     expect('div[name="document"] img').toHaveAttribute(
         "data-src",
         `data:image/png;base64,${MY_IMAGE}`,
@@ -275,6 +276,9 @@ test("ImageField is correctly replaced when given an incorrect value", async () 
                 <field name="document" widget="image" options="{'size': [90, 90]}"/>
             </form>
         `,
+        context: {
+            include_binary_data: true,
+        },
     });
 
     expect(`div[name="document"] img`).toHaveAttribute(
