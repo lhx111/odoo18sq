@@ -2644,6 +2644,7 @@ class BaseModel(metaclass=MetaModel):
                 continue
 
             description = field.get_description(self.env, attributes=attributes)
+            description["translate_fn"] = callable(field.translate)
             if 'readonly' in description:
                 description['readonly'] = description['readonly'] or not self.has_field_access(field, 'write')
             res[fname] = description

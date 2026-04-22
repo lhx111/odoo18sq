@@ -299,7 +299,7 @@ class TranslateCp extends Component {
     }
 
     get dialogSize() {
-        return ["html", "xml"].includes(this.model.translateMode) ? "xl" : "md";
+        return ["html", "xml"].includes(this.model.translateMode) ? "fs" : "md";
     }
 
     get model() {
