@@ -222,8 +222,22 @@ class IrQwebFieldFloat(models.AbstractModel):
         if 'decimal_precision' in options:
             precision = self.env['decimal.precision'].precision_get(options['decimal_precision'])
         elif options.get('precision') is None:
+<<<<<<< 11aac5da0c0644bec0c4685768037a62fac2de2c
             # We display maximum 6 decimal digits
             precision = 6
+||||||| 7178927b9bcf547595a4e4f5f8db08b72e26d98b
+            int_digits = int(math.log10(abs(value))) + 1 if value != 0 else 1
+            max_dec_digits = max(15 - int_digits, 0)
+            # We display maximum 6 decimal digits or the number of significant decimal digits if it's lower
+            precision = min(6, max_dec_digits)
+=======
+            int_digits = int(math.log10(abs(value))) + 1 if value != 0 else 1
+            # Within 15 digits, we have a float with no parasite digits.
+            # 14 is chosen here, as float_round will add a digit when performing its computations.
+            max_dec_digits = max(14 - int_digits, 0)
+            # We display maximum 6 decimal digits or the number of significant decimal digits if it's lower
+            precision = min(6, max_dec_digits)
+>>>>>>> 5ccdb618a73f41778dd89d41c47187c8521f351f
             min_precision = min_precision or 1
         else:
             precision = options['precision']
