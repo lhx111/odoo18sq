@@ -1,5 +1,4 @@
 import markupsafe
-from types import SimpleNamespace
 
 from odoo import models
 
@@ -46,30 +45,12 @@ class ReportStockLotLabel(models.AbstractModel):
             'expiration_date': False,
         }
 
-    def _prepare_invisible_label(self):
-        return {
-            'barcode': False,
-            'identifier_text': '',
-            'base_unit_name': '',
-            'base_unit_price': 0,
-            'product_code': '',
-            'currency_id': False,
-            'extra_html': False,
-            'invisible': True,
-            'label_class': '',
-            'price': 0,
-            'price_included': False,
-            'title': '',
-            'use_date': False,
-            'expiration_date': False,
-        }
-
     def _prepare_labels(self, lots, pricelist=None, extra_html=False, price_included=False):
         return [self._prepare_lot_label(lot) for lot in lots]
 
     def _prepare_data(self, docids, data):
         docs = self.env['stock.lot'].browse(docids)
-        label_pages = self._organize_labels(self._prepare_labels(docs), SimpleNamespace(rows=12, columns=4))
+        label_pages = self._organize_labels(self._prepare_labels(docs), rows=12, columns=4)
         return {
             'doc_ids': docids,
             'doc_model': 'stock.lot',

@@ -1,5 +1,3 @@
-from types import SimpleNamespace
-
 from odoo import models
 
 
@@ -26,24 +24,6 @@ class ReportMrpLabelProductionPdf(models.AbstractModel):
             'uom_name': move_line.uom_id.display_name,
         }
 
-    def _prepare_invisible_label(self):
-        return {
-            'barcode': False,
-            'identifier_text': '',
-            'base_unit_name': '',
-            'base_unit_price': 0,
-            'product_code': '',
-            'currency_id': False,
-            'extra_html': False,
-            'invisible': True,
-            'label_quantity': '',
-            'label_class': '',
-            'price': 0,
-            'price_included': False,
-            'title': '',
-            'uom_name': '',
-        }
-
     def _prepare_labels(self, docs, uom_unit):
         labels = []
         move_lines = docs.move_finished_ids.move_line_ids.filtered(
@@ -66,7 +46,7 @@ class ReportMrpLabelProductionPdf(models.AbstractModel):
     def _prepare_data(self, docids, data):
         docs = self.env['mrp.production'].browse(docids)
         uom_unit = self.env.ref('uom.product_uom_unit')
-        label_pages = self._organize_labels(self._prepare_labels(docs, uom_unit), SimpleNamespace(rows=12, columns=4))
+        label_pages = self._organize_labels(self._prepare_labels(docs, uom_unit), rows=12, columns=4)
         return {
             'doc_ids': docids,
             'doc_model': 'mrp.production',

@@ -1,6 +1,7 @@
 import markupsafe
 
 from collections import defaultdict
+from types import SimpleNamespace
 
 from odoo import _, models
 from odoo.exceptions import UserError
@@ -37,20 +38,7 @@ class ReportProductLabelBase(models.AbstractModel):
         }
 
     def _prepare_invisible_label(self):
-        return {
-            'barcode': False,
-            'identifier_text': '',
-            'base_unit_name': '',
-            'base_unit_price': 0,
-            'product_code': '',
-            'currency_id': False,
-            'extra_html': False,
-            'invisible': True,
-            'label_class': '',
-            'price': 0,
-            'price_included': False,
-            'title': '',
-        }
+        return {'invisible': True}
 
     def _prepare_labels(self, quantity_by_product, pricelist, extra_html, price_included):
         labels = []
@@ -62,8 +50,8 @@ class ReportProductLabelBase(models.AbstractModel):
                     ))
         return labels
 
-    def _organize_labels(self, labels, layout_wizard):
-        slots_per_page = layout_wizard.rows * layout_wizard.columns
+    def _organize_labels(self, labels, rows=1, columns=1):
+        slots_per_page = rows * columns
         if not labels:
             return []
 
@@ -73,13 +61,13 @@ class ReportProductLabelBase(models.AbstractModel):
             while len(page_labels) < slots_per_page:
                 page_labels.append(self._prepare_invisible_label())
             organized_pages.append([
-                page_labels[row_start:row_start + layout_wizard.columns]
-                for row_start in range(0, slots_per_page, layout_wizard.columns)
+                page_labels[row_start:row_start + columns]
+                for row_start in range(0, slots_per_page, columns)
             ])
         return organized_pages
 
-    def _get_report_label_values(self, labels, layout_wizard):
-        label_pages = self._organize_labels(labels, layout_wizard)
+    def _get_report_label_values(self, labels, rows, columns):
+        label_pages = self._organize_labels(labels, rows=rows, columns=columns)
         return {
             'label_pages': label_pages,
             'page_numbers': len(label_pages),
@@ -126,7 +114,7 @@ class ReportProductLabelBase(models.AbstractModel):
             quantity_by_product, layout_wizard.pricelist_id, layout_wizard.extra_html,
             data.get('price_included'),
         )
-        report_values.update(self._get_report_label_values(labels, layout_wizard))
+        report_values.update(self._get_report_label_values(labels, layout_wizard.rows, layout_wizard.columns))
 
         return report_values
 
@@ -213,3 +201,46 @@ class ReportProductReport_Producttemplatelabel_Zpl(models.AbstractModel):
         data['pricelist'] = layout_wizard.pricelist_id
 
         return data
+
+
+class ReportProductPackagingBarcode(models.AbstractModel):
+    _name = 'report.product.report_packagingbarcode'
+    _inherit = 'report.product.label.base'
+    _description = 'Product Packaging Barcode Report'
+
+    def _prepare_label(self, packaging):
+        product = packaging.product_id
+        return {
+            'barcode': packaging.barcode,
+            'identifier_text': packaging.barcode or '',
+            'base_unit_name': '',
+            'base_unit_price': 0,
+            'product_code': product.default_code or '',
+            'currency_id': False,
+            'extra_html': False,
+            'invisible': False,
+            'price': 0,
+            'price_included': False,
+            'title': product.name,
+            'uom_name': packaging.uom_id.name,
+        }
+
+    def _prepare_labels(self, docs):
+        return [self._prepare_label(packaging) for packaging in docs]
+
+    def _prepare_data(self, docids, data):
+        docs = self.env['product.uom'].browse(docids)
+        label_pages = self._organize_labels(
+            self._prepare_labels(docs),
+            rows=7, columns=4,
+        )
+        return {
+            'doc_ids': docids,
+            'doc_model': 'product.uom',
+            'docs': docs,
+            'label_pages': label_pages,
+            'page_numbers': len(label_pages),
+        }
+
+    def _get_report_values(self, docids, data):
+        return self._prepare_data(docids, data)
