@@ -5066,9 +5066,15 @@ class AccountTax(models.Model):
             if fiscal_position:
                 criteria.append({'domain': [('price_include', '=', False)] + fpos_domain})
             criteria.append({'domain': [('price_include', '=', False)]})
+<<<<<<< cac987867b083355d3366228d0c551b34f366d92
         elif price_include is None or price_include:
             if fiscal_position:
                 criteria.append({'domain': [('price_include', '=', True)] + fpos_domain})
+||||||| ad0e4f980de4e80ff9c52b7b415615dc543b6606
+        elif price_include is None or price_include:
+=======
+        if price_include is None or price_include:
+>>>>>>> d2eee879aa7b7430996b07cf067c9e1cd6168288
             criteria.append({'domain': [('price_include', '=', True)]})
 
         return {'criteria': criteria}
