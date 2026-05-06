@@ -143,7 +143,7 @@ class AccountMove(models.Model):
             # The "Reset to Draft" button should be hidden in the following cases:
             # - Invoice has been successfully submitted in Production mode.
             # - The invoice submission encountered a timed out, regardless of the API mode.
-            if move.l10n_sa_chain_index and (move.company_id.l10n_sa_edi_is_production or not move.l10n_sa_edi_document_id._l10n_sa_is_in_chain()):
+            if move.l10n_sa_chain_index and move.company_id.l10n_sa_edi_is_production:
                 move.show_reset_to_draft_button = False
 
     def _post(self, soft=True):
@@ -180,7 +180,7 @@ class AccountMove(models.Model):
         if isinstance(xml_content, dict):
             raise ValidationError(xml_content.get('error'))
         # Once the required values are generated, we hash the invoice, then use it to generate a Signature
-        invoice_hash_hex = self.env['account.edi.xml.ubl_21.zatca']._l10n_sa_generate_invoice_xml_hash(xml_content).decode()
+        self.l10n_sa_edi_document_id.l10n_sa_invoice_hash = invoice_hash_hex = self.env['account.edi.xml.ubl_21.zatca']._l10n_sa_generate_invoice_xml_hash(xml_content).decode()
         self.l10n_sa_invoice_signature = self.env['l10n_sa_edi.document']._l10n_sa_get_digital_signature(self.journal_id.company_id,
                                                                                    invoice_hash_hex).decode()
         return xml_content
@@ -233,13 +233,6 @@ class AccountMove(models.Model):
     def _get_l10n_sa_journal(self):
         self.ensure_one()
         return self.journal_id
-
-    def action_open_chain_head(self):
-        """
-        Action to show the chain head of the invoice
-        """
-        self.ensure_one()
-        return self.l10n_sa_edi_document_id.l10n_sa_edi_chain_head_id._get_records_action(name=self.env._("Chain Head"))
 
     def _l10n_sa_generate_zatca_template(self):
         """Render the ZATCA UBL file"""
