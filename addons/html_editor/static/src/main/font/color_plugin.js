@@ -5,6 +5,13 @@ import {
     hasAnyNodesColor,
     hasColor,
     TEXT_CLASSES_REGEX,
+<<<<<<< 2d160ca32f9c40c80a6b5c8f20694b7ceb83ee1e
+||||||| d5b404278a662af335270cb78489ff2729d52926
+    hasTextColorClass,
+=======
+    hasTextColorClass,
+    computeBackgroundColorForElement,
+>>>>>>> bc7f25ebbaecb7b79d8685713d28e1d26612c82e
 } from "@html_editor/utils/color";
 import { fillEmpty, unwrapContents } from "@html_editor/utils/dom";
 import {
@@ -19,6 +26,7 @@ import {
 import { closestElement, descendants, selectElements } from "@html_editor/utils/dom_traversal";
 import { reactive } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
+<<<<<<< 2d160ca32f9c40c80a6b5c8f20694b7ceb83ee1e
 import {
     isColorGradient,
     isCSSColor,
@@ -26,14 +34,18 @@ import {
     RGBA_REGEX,
     rgbaToHex,
 } from "@web/core/utils/colors";
+||||||| d5b404278a662af335270cb78489ff2729d52926
+import { isColorGradient, isCSSColor, RGBA_REGEX, rgbaToHex } from "@web/core/utils/colors";
+=======
+import { isColorGradient, isCSSColor, rgbaToHex } from "@web/core/utils/colors";
+>>>>>>> bc7f25ebbaecb7b79d8685713d28e1d26612c82e
 import { ColorSelector } from "./color_selector";
 import { backgroundImageCssToParts, backgroundImagePartsToCss } from "@html_editor/utils/image";
 import { isHtmlContentSupported } from "@html_editor/core/selection_plugin";
 import { isBlock } from "@html_editor/utils/blocks";
 import { callbacksForCursorUpdate } from "@html_editor/utils/selection";
-import { READ, withSequence } from "@html_editor/utils/resource";
+import { withSequence } from "@html_editor/utils/resource";
 
-const RGBA_OPACITY = 0.6;
 const HEX_OPACITY = "99";
 const COLOR_COMBINATION_CLASSES = [1, 2, 3, 4, 5].map((i) => `o_cc${i}`);
 const COLOR_COMBINATION_SELECTOR = COLOR_COMBINATION_CLASSES.map((c) => `.${c}`).join(", ");
@@ -92,7 +104,7 @@ export class ColorPlugin extends Plugin {
         ],
 
         /** Handlers */
-        selectionchange_handlers: withSequence(READ, this.updateSelectedColor.bind(this)),
+        selectionchange_handlers: withSequence(100, this.updateSelectedColor.bind(this)),
         remove_format_handlers: this.removeAllColor.bind(this),
         color_combination_getters: getColorCombinationFromClass,
 
@@ -117,6 +129,11 @@ export class ColorPlugin extends Plugin {
         format_class_predicates: (className) =>
             TEXT_CLASSES_REGEX.test(className) || BG_CLASSES_REGEX.test(className),
         normalize_handlers: this.normalize.bind(this),
+        /** Providers */
+        selected_background_color_providers: withSequence(
+            10,
+            this.computeBackgroundColorForTextNode.bind(this)
+        ),
     };
 
     setup() {
@@ -159,7 +176,7 @@ export class ColorPlugin extends Plugin {
         };
     }
 
-    updateSelectedColor() {
+    computeBackgroundColorForTextNode() {
         const nodes = this.dependencies.selection.getTargetedNodes().filter(isTextNode);
         if (nodes.length === 0) {
             return;
@@ -168,17 +185,49 @@ export class ColorPlugin extends Plugin {
         if (!el) {
             return;
         }
+<<<<<<< 2d160ca32f9c40c80a6b5c8f20694b7ceb83ee1e
 
         Object.assign(this.selectedColors, this.getElementColors(el));
     }
 
     getElementColors(el) {
+||||||| d5b404278a662af335270cb78489ff2729d52926
+=======
+        return computeBackgroundColorForElement(el);
+    }
+
+    updateSelectedColor() {
+        // Compute and update the background color.
+        let backgroundColor;
+        for (const provider of this.getResource("selected_background_color_providers")) {
+            const providedBackgroundColor = provider();
+            if (providedBackgroundColor) {
+                backgroundColor = providedBackgroundColor;
+                break;
+            }
+        }
+
+        this.selectedColors.backgroundColor = backgroundColor || "#00000000";
+
+        // Compute and update the text color.
+        const nodes = this.dependencies.selection.getTargetedNodes().filter(isTextNode);
+        if (nodes.length === 0) {
+            this.selectedColors.color = "";
+            return;
+        }
+        const el = closestElement(nodes[0]);
+        if (!el) {
+            this.selectedColors.color = "";
+            return;
+        }
+>>>>>>> bc7f25ebbaecb7b79d8685713d28e1d26612c82e
         const elStyle = getComputedStyle(el);
         const backgroundImage = elStyle.backgroundImage;
         const gradient = backgroundImageCssToParts(backgroundImage).gradient;
         const hasGradient = isColorGradient(gradient);
         const hasTextGradientClass = el.classList.contains("text-gradient");
 
+<<<<<<< 2d160ca32f9c40c80a6b5c8f20694b7ceb83ee1e
         let backgroundColor = elStyle.backgroundColor;
         const activeTab = document
             .querySelector(".o_font_color_selector button.active")
@@ -202,6 +251,30 @@ export class ColorPlugin extends Plugin {
                     ? gradient
                     : normalizeCSSColor(backgroundColor),
         };
+||||||| d5b404278a662af335270cb78489ff2729d52926
+        let backgroundColor = elStyle.backgroundColor;
+        const activeTab = document
+            .querySelector(".o_font_color_selector button.active")
+            ?.innerHTML.trim();
+        if (backgroundColor.startsWith("rgba") && (!activeTab || activeTab === "Solid")) {
+            // Buttons in the solid tab of color selector have no
+            // opacity, hence to match selected color correctly,
+            // we need to remove applied 0.6 opacity.
+            const values = backgroundColor.match(RGBA_REGEX) || [];
+            const alpha = parseFloat(values.pop()); // Extract alpha value
+            if (alpha === RGBA_OPACITY) {
+                backgroundColor = `rgb(${values.slice(0, 3).join(", ")})`; // Remove alpha
+            }
+        }
+
+        this.selectedColors.color =
+            hasGradient && hasTextGradientClass ? backgroundImage : rgbaToHex(elStyle.color);
+        this.selectedColors.backgroundColor =
+            hasGradient && !hasTextGradientClass ? backgroundImage : rgbaToHex(backgroundColor);
+=======
+        this.selectedColors.color =
+            hasGradient && hasTextGradientClass ? backgroundImage : rgbaToHex(elStyle.color);
+>>>>>>> bc7f25ebbaecb7b79d8685713d28e1d26612c82e
     }
 
     /**
