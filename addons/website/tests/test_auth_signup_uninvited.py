@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo.tests import common, tagged
+from odoo.tests import common, HttpCase, tagged
 
 
 @tagged('-at_install', 'post_install')
@@ -10,3 +10,13 @@ class TestAuthSignupUninvited(common.TransactionCase):
         self.env['website'].browse(1).auth_signup_uninvited = 'b2c'
         config = self.env['res.config.settings'].create({})
         self.assertEqual(config.auth_signup_uninvited, 'b2c')
+
+
+@tagged("post_install", "-at_install")
+class TestAuthSignupWarning(HttpCase):
+
+    def test_auth_signup_warning_hidden_in_edit_mode(self):
+        self.start_tour('/web/signup', 'auth_signup_warning_hidden_in_edit_mode', login='admin')
+
+    def test_auth_login_warning_hidden_in_edit_mode(self):
+        self.start_tour('/web/login', 'auth_login_warning_hidden_in_edit_mode', login='admin')
