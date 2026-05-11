@@ -8,6 +8,7 @@ import { TimePicker } from "@web/core/time_picker/time_picker";
 import { Time } from "@web/core/l10n/time";
 import { range } from "@web/core/utils/numbers";
 import { useNavigation } from "../navigation/navigation";
+import { useHotkey } from "@web/core/hotkeys/hotkey_hook";
 
 const { DateTime, Info } = luxon;
 
@@ -404,6 +405,19 @@ export class DateTimePicker extends Component {
 
         onWillRender(() => this.onWillRender());
 
+        useHotkey("escape", () => {
+            if (!this.props.value) {
+                this.props.onReset?.();
+            } else {
+                this.validateAndSelect(
+                    this.props.range ? this.props.value?.[this.props.focusedDateIndex] : this.props.value,
+                    this.props.focusedDateIndex,
+                    "date",
+                    true
+                );
+            }
+        });
+
         this._setupNavigation();
     }
 
@@ -645,7 +659,7 @@ export class DateTimePicker extends Component {
                         const date = this.state.focusedDatesByPrecision.get(this.state.precision);
 
                         if (!date) {
-                            this.props.reset();
+                            this.props.onReset?.();
                         } else {
                             this.validateAndSelect(date, this.props.focusedDateIndex, "date", true);
                         }

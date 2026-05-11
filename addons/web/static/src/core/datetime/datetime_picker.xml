@@ -92,6 +92,7 @@
                 <button
                     class="o_previous o_datetime_action o-navigable btn btn-sm opacity-75 opacity-100-hover"
                     t-on-click="this.previous"
+                    tabindex="0"
                     data-available-offline=""
                 >
                     <i class="oi oi-chevron-left" t-att-title="this.activePrecisionLevel.prevTitle" />
@@ -99,6 +100,7 @@
                 <button
                     class="o_next o_datetime_action o-navigable btn btn-sm opacity-75 opacity-100-hover"
                     t-on-click="this.next"
+                    tabindex="0"
                     data-available-offline=""
                 >
                     <i class="oi oi-chevron-right" t-att-title="this.activePrecisionLevel.nextTitle" />
@@ -108,6 +110,7 @@
                     t-att-class="{ 'disabled': this.isLastPrecisionLevel }"
                     t-att-title="!this.isLastPrecisionLevel and this.activePrecisionLevel.mainTitle"
                     t-on-click="this.zoomOut"
+                    tabindex="0"
                     data-available-offline=""
                 >
                     <t t-foreach="this.titles" t-as="title" t-key="title">
@@ -122,6 +125,7 @@
                         class="o_toggle_range o-navigable btn btn-secondary btn-sm"
                         title="Single date"
                         t-on-click="this.props.onToggleRange"
+                        tabindex="0"
                         t-att-class="{'active': !this.props.range}"
                     >
                         Date
@@ -130,6 +134,7 @@
                         class="o_toggle_range o-navigable btn btn-secondary btn-sm"
                         title="Date range"
                         t-on-click="this.props.onToggleRange"
+                        tabindex="0"
                         t-att-class="{'active': this.props.range}"
                     >
                         Range
@@ -154,6 +159,7 @@
                             minutesRounding="this.props.rounding"
                             showSeconds="this.props.rounding === 0"
                             inputCssClass="'o_input o-navigable'"
+                            tabindex="0"
                         />
                         <i t-if="this.state.timeValues[0] and this.state.timeValues[1]" class="fa fa-long-arrow-right"/>
                         <TimePicker
@@ -163,6 +169,7 @@
                             minutesRounding="this.props.rounding"
                             showSeconds="this.props.rounding === 0"
                             inputCssClass="'o_input o-navigable'"
+                            tabindex="0"
                         />
                     </t>
                 </div>

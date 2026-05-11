@@ -8,6 +8,7 @@ import { ensureArray, zip, zipWith } from "../utils/arrays";
 import { shallowEqual } from "../utils/objects";
 import { DateTimePicker } from "./datetime_picker";
 import { DateTimePickerPopover } from "./datetime_picker_popover";
+import { getNextTabableElement } from "@web/core/utils/ui";
 
 /**
  * @typedef {luxon["DateTime"]["prototype"]} DateTime
@@ -255,6 +256,21 @@ export const datetimePickerService = {
                             ) {
                                 return saveAndClose();
                             }
+                            break;
+                        }
+                        case "ArrowDown": {
+                            ev.preventDefault();
+                            ev.stopPropagation();
+                            if (isOpen()) {
+                                const pickers = document.querySelectorAll(".o_datetime_picker");
+                                if (pickers.length) {
+                                    // We need to focus on the last picker in case there's an inline one present
+                                    getNextTabableElement(pickers[pickers.length - 1])?.focus();
+                                }
+                            } else {
+                                return open(ev.target === getInput(1) ? 1 : 0);
+                            }
+                            break;
                         }
                     }
                 }
@@ -306,6 +322,7 @@ export const datetimePickerService = {
                  */
                 function saveAndClose() {
                     if (isOpen()) {
+                        shouldFocus = true;
                         // apply will be done in the "onClose" callback
                         popover.close();
                     } else {
@@ -478,6 +495,7 @@ export const datetimePickerService = {
                 });
                 const popover = createPopover(DateTimePickerPopover, {
                     useBottomSheet: isBottomSheet(),
+                    closeOnEscape: false,
                     setActiveElement: false,
                     async onClose() {
                         const abort = updateValueFromInputs();
