@@ -342,6 +342,15 @@ export class Message extends Component {
         return this.props.message;
     }
 
+    /** @type {string} */
+    get authorNameStyle() {
+        const color = this.message.authorRoleColor;
+        if (!color) {
+            return "";
+        }
+        return `color: ${color};`;
+    }
+
     /** Max amount of quick actions, including "..." */
     get quickActionCount() {
         if (isMobileOS()) {
@@ -540,7 +549,7 @@ export class Message extends Component {
         return this.renderEmbeddedCodeBlocks(bodyEl);
     }
 
-     /** @param {HTMLElement} bodyEl */
+    /** @param {HTMLElement} bodyEl */
     renderEmbeddedCodeBlocks(bodyEl) {
         const { name, Component, getProps } = readonlySyntaxHighlightingEmbedding;
         const selector = `[data-embedded='${name}']`;

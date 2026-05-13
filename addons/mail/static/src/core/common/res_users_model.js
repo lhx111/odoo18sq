@@ -20,6 +20,11 @@ export class ResUsers extends ImStatusMixin {
     /** @type {"email" | "inbox"} */
     notification_type;
     partner_id = fields.One("res.partner", { inverse: "user_ids" });
+    role_ids = fields.Many("res.role", {
+        sort(r1, r2) {
+            return r1.sequence - r2.sequence || r1.id - r2.id;
+        },
+    });
     /** @type {boolean} false when the user is an internal user, true otherwise */
     share;
     /** @type {boolean} */
