@@ -7,7 +7,7 @@ import { renderToElement, renderToFragment } from "@web/core/utils/render";
 
 export class DonationOption extends BaseOptionComponent {
     static id = "donation_option";
-    static template = "website_payment.DonationOption";
+    static template = "website_sale.DonationOption";
 
     // TODO AGAU: remove when merging https://github.com/odoo-dev/odoo/pull/4240
     static cleanForSave(editingElement) {
@@ -31,6 +31,13 @@ export class DonationOptionPlugin extends Plugin {
             SetMaximumAmountAction,
             SetSliderStepAction,
         },
+        // Donation snippets opt out of the generic ".s_donation" content rule
+        // moved here from the core dropzone selector plugin. The full snippet
+        // (".s_donation" inside the section) keeps content-style drops, while
+        // ".s_donation_inline" registers as a standalone block droppable in
+        // any ".oe_structure" (e.g. the cart structure hooks).
+        so_content_addition_selectors: [".s_donation:not(.s_donation_inline)"],
+        so_snippet_addition_selectors: [".s_donation_inline"],
     };
 }
 
@@ -90,12 +97,12 @@ export class BaseDonationAction extends BuilderAction {
         if (layout !== "slider" || !displayOptions) {
             sliderEl?.remove();
         } else if (layout === "slider" && displayOptions && !sliderEl) {
-            const sliderEl = renderToElement("website_payment.donation.slider", {
+            const newSliderEl = renderToElement("website_sale.donation.slider", {
                 minimum_amount: editingElement.dataset.minimumAmount,
                 maximum_amount: editingElement.dataset.maximumAmount,
                 slider_step: editingElement.dataset.sliderStep,
             });
-            formEl.insertBefore(sliderEl, donateButtonEl);
+            formEl.insertBefore(newSliderEl, donateButtonEl);
         }
 
         // Hidden inputs for descriptions translation
@@ -105,7 +112,7 @@ export class BaseDonationAction extends BuilderAction {
         descriptionInputContainerEl.textContent = "";
         if (showDescriptions) {
             descriptionInputContainerEl.insertBefore(
-                renderToFragment("website_payment.donation.descriptionTranslationInputs", {
+                renderToFragment("website_sale.donation.descriptionTranslationInputs", {
                     descriptions: options.map((option) => option.description),
                 }),
                 null
@@ -123,7 +130,7 @@ export class BaseDonationAction extends BuilderAction {
             }
 
             const prefilledButtonsEl = renderToElement(
-                `website_payment.donation.prefilledButtons${
+                `website_sale.donation.prefilledButtons${
                     showDescriptions ? "Descriptions" : ""
                 }`,
                 {

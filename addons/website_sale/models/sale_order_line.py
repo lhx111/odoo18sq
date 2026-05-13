@@ -152,6 +152,35 @@ class SaleOrderLine(models.Model):
         """
         return self.product_id.is_published and not self.is_delivery
 
+    def _is_donation(self):
+        """Whether the line is a donation line.
+
+        Donation lines have their price set by the donor — they must not be
+        affected by pricelist discounts nor counted toward loyalty/promotion
+        thresholds, otherwise the amount paid would not match what the donor
+        explicitly chose to give.
+        """
+        self.ensure_one()
+        donation_product_ids = []
+        for xml_id in (
+            "website_sale.product_donation",
+            "website_sale_subscription.product_recurring_donation",
+        ):
+            template = self.env.ref(xml_id, raise_if_not_found=False)
+            if template:
+                donation_product_ids.extend(template.product_variant_ids.ids)
+        return self.product_id.id in donation_product_ids
+
+    @api.depends("product_id", "product_uom_id", "product_uom_qty")
+    def _compute_discount(self):
+        """Override: donation lines never carry a discount, regardless of any
+        active pricelist rule.
+        """
+        donation_lines = self.filtered(lambda line: line._is_donation())
+        for line in donation_lines:
+            line.discount = 0.0
+        super(SaleOrderLine, self - donation_lines)._compute_discount()
+
     def _get_max_line_qty(self):
         max_quantity = self._get_max_available_qty()
         return self.product_uom_qty + max_quantity if (max_quantity is not None) else None
