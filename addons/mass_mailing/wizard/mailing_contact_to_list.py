@@ -5,9 +5,9 @@ from odoo import fields, models
 
 class MailingContactToList(models.TransientModel):
     _name = 'mailing.contact.to.list'
-    _description = "Add Contacts to Mailing List"
+    _description = "Add Mailing Contacts to Mailing List"
 
-    contact_ids = fields.Many2many('mailing.contact', string='Contacts')
+    contact_ids = fields.Many2many('mailing.contact', string='Mailing Contacts')
     mailing_list_id = fields.Many2one('mailing.list', string='Mailing List', required=True)
 
     def action_add_contacts(self):
@@ -24,8 +24,9 @@ class MailingContactToList(models.TransientModel):
 
     def _add_contacts_to_mailing_list(self):
         self.ensure_one()
-
-        contacts_to_add = self.contact_ids.filtered(lambda c: c not in self.mailing_list_id.contact_ids)
+        contacts_with_subscriptions = self.contact_ids.filtered(lambda c: c in self.mailing_list_id.contact_ids)
+        contacts_opted_out = contacts_with_subscriptions.filtered('opt_out')
+        contacts_to_add = self.contact_ids - contacts_with_subscriptions
         self.mailing_list_id.write({
             'subscription_ids': [
                 (0, 0, {
@@ -34,3 +35,4 @@ class MailingContactToList(models.TransientModel):
                 }) for contact in contacts_to_add
             ]
         })
+        return len(contacts_to_add), len(contacts_opted_out)
