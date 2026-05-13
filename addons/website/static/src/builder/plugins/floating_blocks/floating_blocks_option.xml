@@ -20,20 +20,20 @@
     </BuilderRow>
     <!-- Apply global cards options to ".s_floating_blocks_wrapper".
     Each Card will inherit these values in CSS -->
-    <BuilderRow label.translate="Roundness" level="1"
+    <BuilderRow label.translate="Roundness" level="true"
         tooltip.translate="Applies to all cards">
         <BuilderRange
             applyTo="'.s_floating_blocks_wrapper'"
             action="'floatingBlocksRoundness'"
             max="5" />
     </BuilderRow>
-    <BuilderRow label.translate="Shadows" level="1"
+    <BuilderRow label.translate="Shadows" level="true"
         tooltip.translate="Applies to all cards">
         <BuilderCheckbox
             applyTo="'.s_floating_blocks_wrapper'"
             classAction="'s_floating_blocks_wrapper_shadow'"
             preview="false"/>
-        </BuilderRow>
+    </BuilderRow>
 </t>
 
 <t t-name="website.FloatingBlocksBlockOption">
