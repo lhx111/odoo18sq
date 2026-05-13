@@ -57,6 +57,7 @@ __all__ = [
     'NON_BREAKING_SPACE',
     'SKIPPED_ELEMENT_TYPES',
     'DotDict',
+    'FrozenOrderedSet',
     'LastOrderedSet',
     'OrderedSet',
     'Reverse',
@@ -1033,6 +1034,63 @@ class OrderedSet[T](MutableSet[T]):
         return self.__class__(self)
 
 
+class FrozenOrderedSet[T](frozenset[T]):
+    """ A frozenset collection that remembers the elements build order. """
+    __slots__ = ['_tuple']
+
+    def __new__(cls, elems: Iterable[T] = ()):
+        elems = tuple(dict.fromkeys(elems))
+        s = super().__new__(cls, elems)
+        object.__setattr__(s, '_tuple', elems)
+        return s
+
+    def __delattr__(self, name):
+        raise NotImplementedError("immutable")
+
+    def __setattr__(self, name, value):
+        raise NotImplementedError("immutable")
+
+    def __iter__(self):
+        return iter(self._tuple)
+
+    def __reversed__(self):
+        return reversed(self._tuple)
+
+    def difference(self, *others):
+        values = {v for other in others for v in other}
+        return FrozenOrderedSet(v for v in self._tuple if v not in values)
+
+    def intersection(self, *others):
+        if not others:
+            return self
+        other_values = set(others[0]).intersection(*others)
+        return FrozenOrderedSet(v for v in self._tuple if v in other_values)
+
+    def symmetric_difference(self, other):
+        return (self | other) - (self & other)
+
+    def union(self, *others):
+        return FrozenOrderedSet([*self._tuple, *(v for other in others for v in other)])
+
+    def __and__(self, value):
+        return self.intersection(value)
+
+    def __or__(self, value):
+        return self.union(value)
+
+    def __sub__(self, value):
+        return self.difference(value)
+
+    def __xor__(self, value):
+        return self.symmetric_difference(value)
+
+    def __repr__(self):
+        return f'{type(self).__name__}({list(self)!r})'
+
+    def copy(self):
+        return self  # immutable
+
+
 class LastOrderedSet[T](OrderedSet[T]):
     """ A set collection that remembers the elements last insertion order. """
     def add(self, elem):
@@ -1625,6 +1683,10 @@ class frozendict[K, V]:
 
     def __subclasscheck__(self, subclass):
         assert False, "cannot subclass frozendict"  # not a real class
+
+    @classmethod
+    def fromkeys(cls, iterable, value=None):
+        return MappingProxyType(_HashDict.fromkeys(iterable, value))
 
 
 def ReadonlyDict(mapping=(), /, **kw) -> MappingProxyType:
