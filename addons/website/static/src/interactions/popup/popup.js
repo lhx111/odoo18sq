@@ -5,6 +5,7 @@ import { browser } from "@web/core/browser/browser";
 import { cookie } from "@web/core/browser/cookie";
 import { utils as uiUtils, SIZES } from "@web/core/ui/ui_service";
 import { getTabableElements } from "@web/core/utils/ui";
+import { generateHTMLId } from "@web/core/utils/strings";
 
 export class Popup extends Interaction {
     static selector = ".s_popup:not(#website_cookies_bar):not(.s_age_verification_popup)";
@@ -14,6 +15,10 @@ export class Popup extends Interaction {
         },
         ".btn-primary": {
             "t-on-click": this.onBtnPrimaryClick,
+        },
+        "[aria-modal='true']": {
+            "t-att-aria-labelledby": () => this.getAriaLabelledById() || false,
+            "t-att-aria-label": () => (this.getAriaLabelledById() === undefined ? "Popup" : false),
         },
         _root: {
             "t-on-hide.bs.modal": this.onHideModal,
@@ -243,6 +248,32 @@ export class Popup extends Interaction {
     onBackdropModalClick(ev) {
         if (ev.target === ev.currentTarget) {
             this.hidePopup();
+        }
+    }
+
+    /**
+     * Returns the ID of the accessible label target for the popup.
+     *
+     * Chooses the highest-priority heading within the popup content (h1-h6).
+     * When multiple matching elements exist at the same level (e.g.: two h1),
+     * the first match is used.
+     *
+     * If the chosen element does not already have an ID, a unique one is
+     * generated and assigned before returning it.
+     *
+     * @returns {string | undefined}
+     *   ID of the labeling element, or `undefined` if no suitable element is found.
+     */
+    getAriaLabelledById() {
+        const headingTags = ["h1", "h2", "h3", "h4", "h5", "h6"];
+        for (const tag of headingTags) {
+            const el = this.el.querySelector(tag);
+            if (el) {
+                if (!el.id) {
+                    el.id = generateHTMLId();
+                }
+                return el.id;
+            }
         }
     }
 }
