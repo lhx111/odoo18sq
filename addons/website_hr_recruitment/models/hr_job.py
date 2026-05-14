@@ -13,6 +13,7 @@ class HrJob(models.Model):
         'website.seo.metadata',
         'website.published.multi.mixin',
         'website.searchable.mixin',
+        'website.structured_data.mixin',
     ]
 
     @mute_logger('odoo.addons.base.models.ir_qweb')
@@ -164,3 +165,74 @@ spirit. To be successful, you will have solid solving problem skills.''')
                     job_address.country_id.name,
                 ]))
         return results_data
+
+    def _get_breadcrumb_items(self, is_detail_page=False):
+        items = super()._get_breadcrumb_items(is_detail_page)
+        items.append((self.env._('Jobs'), '/jobs'))
+        if is_detail_page:
+            items.append((self.name, self.website_url))
+        return items
+
+    def _prepare_jsonld_vals(self):
+        self.ensure_one()
+        is_remote = not self.address_id
+        company_country = self.company_id.country_id
+        if not self.website_description or (is_remote and not company_country):
+            # Skip: JobPosting requires description and a resolvable location
+            # (jobLocation address, or jobLocationType + applicantLocationRequirements
+            # for fully remote roles).
+            return None
+        base_url = self.get_base_url()
+        vals = {
+            "@type": "JobPosting",
+            "title": self.name,
+            "url": f"{base_url}{self.website_url}",
+            "description": self.website_description,
+            "datePosted": self._to_iso_datetime(self.published_date or self.create_date),
+            "directApply": True,
+            "hiringOrganization": {
+                "@id": f"{base_url}/#organization",
+            },
+        }
+        if self.no_of_recruitment:
+            vals["totalJobOpenings"] = self.no_of_recruitment
+        if contract := self.employee_type_id.sudo():
+            vals["employmentType"] = contract.name
+        if self.department_id and self.department_id.name:
+            vals["occupationalCategory"] = self.department_id.name
+        if self.department_id.company_id:
+            department_company = self.department_id.company_id
+            vals["identifier"] = {
+                "@type": "PropertyValue",
+                "name": department_company.name,
+                "value": f"{department_company.id}-{self.id}",
+            }
+        if is_remote:
+            vals["jobLocationType"] = 'TELECOMMUTE'
+            vals["applicantLocationRequirements"] = {
+                "@type": "Country",
+                "name": company_country.code,
+            }
+        else:
+            address_sudo = self.address_id.sudo()
+            address_fields = {
+                "streetAddress": address_sudo.street,
+                "addressLocality": address_sudo.city,
+                "postalCode": address_sudo.zip,
+                "addressRegion": address_sudo.state_id.code,
+                "addressCountry": address_sudo.country_id.code or (company_country.code if company_country else None),
+            }
+            postal = {
+                "@type": "PostalAddress",
+                **{k: v for k, v in address_fields.items() if v},
+            }
+            vals["jobLocation"] = {"@type": "Place", "address": postal}
+        return vals
+
+    def _get_jsonld_dict(self, is_detail_page=False):
+        schemas = super()._get_jsonld_dict(is_detail_page)
+        if is_detail_page:
+            self.ensure_one()
+            if job_vals := self._prepare_jsonld_vals():
+                schemas.append(job_vals)
+        return schemas
