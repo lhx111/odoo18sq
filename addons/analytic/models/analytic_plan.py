@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 import re
 
@@ -18,6 +17,15 @@ class AccountAnalyticPlan(models.Model):
 
     def _default_color(self):
         return randint(1, 11)
+
+    def _init_default_applicability(self):
+        def precommit():
+            self.env['ir.default'].set(
+                self._name,
+                'default_applicability',
+                'optional',
+            )
+        self.env.cr.precommit.add(precommit)
 
     name = fields.Char(
         required=True,
@@ -82,6 +90,7 @@ class AccountAnalyticPlan(models.Model):
         string="Default Applicability",
         readonly=False,
         company_dependent=True,
+        init_column=_init_default_applicability,
     )
     applicability_ids = fields.One2many(
         'account.analytic.applicability',
@@ -89,16 +98,6 @@ class AccountAnalyticPlan(models.Model):
         string='Applicability',
         domain="[('company_id', '=', current_company_id)]",
     )
-
-    def _auto_init(self):
-        super()._auto_init()
-        def precommit():
-            self.env['ir.default'].set(
-                self._name,
-                'default_applicability',
-                'optional',
-            )
-        self.env.cr.precommit.add(precommit)
 
     @ormcache()
     def __get_all_plans(self):
