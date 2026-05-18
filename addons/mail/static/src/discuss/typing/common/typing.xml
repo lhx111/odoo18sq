@@ -2,8 +2,16 @@
 <templates xml:space="preserve">
 
     <t t-name="discuss.Typing">
+<<<<<<< dfd5070ffb01410b8399129ca46bd017d59551da
         <t t-if="props.member ? props.member.isTyping : props.channel.hasOtherMembersTyping">
             <div t-if="showTypingIcon" class="o-discuss-Typing-icon d-flex align-items-center bg-inherit" t-att-class="{ 'o-isBrowserSafari': this.isBrowserSafari() }" t-attf-class="{{ className }}" t-att-title="text">
+||||||| b87af114ce86aa3db89cb0a91843d1680728d384
+        <t t-if="props.member ? props.member.isTyping : props.channel.hasOtherMembersTyping">
+            <div t-if="showTypingIcon" class="o-discuss-Typing-icon d-flex align-items-center bg-inherit" t-attf-class="{{ className }}" t-att-title="text">
+=======
+        <t t-if="props.member ? props.member.isTypingUi : props.channel.hasOtherMembersTyping">
+            <div t-if="showTypingIcon" class="o-discuss-Typing-icon d-flex align-items-center bg-inherit" t-attf-class="{{ className }}" t-att-title="text">
+>>>>>>> f3c44a05a49172a52c64d21651377dfa00a020f9
                 <span class="o-discuss-Typing-dot d-flex flex-shrink-0 rounded-pill" t-att-class="{
                     'o-sizeMedium': ['medium', 'md'].includes(props.size),
                     'o-sizeSmall': ['small', 'sm'].includes(props.size),
