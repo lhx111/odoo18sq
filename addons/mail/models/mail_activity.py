@@ -352,7 +352,7 @@ class MailActivity(models.Model):
         return res
 
     def unlink(self):
-        today = fields.Date.context_today(self)
+        today = fields.Date.today()
         todo_activities = self.filtered(lambda act: act.active and act.date_deadline <= today and act.user_id)
         if todo_activities:
             for user, user_activities in todo_activities.grouped('user_id').items():
