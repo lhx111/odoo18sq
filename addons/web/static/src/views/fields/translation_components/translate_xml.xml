@@ -20,10 +20,10 @@
 
 <t t-name="web.TranslateText.input">
     <t t-if="this.inputTag === 'textarea'">
-        <textarea t-att-id="lang" t-att-value="this.model.getValue(lang)" t-on-change="this.onChange"/>
+        <textarea class="o_input o_field_text" t-att-id="lang" t-att-value="this.model.getValue(lang)" t-on-change="this.onChange"/>
     </t>
     <t t-else="">
-        <input t-att-id="lang" t-att-value="this.model.getValue(lang)" t-on-change="this.onChange"/>
+        <input class="o_input o_field_char" t-att-id="lang" t-att-value="this.model.getValue(lang)" t-on-change="this.onChange"/>
     </t>
 </t>
 

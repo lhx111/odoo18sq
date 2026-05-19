@@ -389,7 +389,10 @@ export class TranslationButton extends Component {
             TranslateCp,
             {
                 translateModel: model,
-                title: _t("Translate %s", this.props.record.fields[fieldName].string ?? fieldName),
+                title: _t(
+                    'Translate "%s"',
+                    this.props.record.fields[fieldName].string ?? fieldName
+                ),
                 getFakeRecordInfos: this.getFakeRecordInfos.bind(this),
                 fieldComponentClass: this.props.fieldComponentClass,
                 fieldComponentProps: this.props.fieldComponentProps,
