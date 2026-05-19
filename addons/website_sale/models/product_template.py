@@ -1248,6 +1248,8 @@ class ProductTemplate(models.Model):
         search_fields = [
             "name",
             "default_code",
+            "barcode",
+            "product_variant_ids.barcode",
             "variants_default_code",
             "description_ecommerce",
             "attribute_line_ids.value_ids.name",
