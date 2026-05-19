@@ -1,5 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 import heapq
+import io
+import base64
 import logging
 from collections import namedtuple
 
@@ -13,6 +15,7 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Domain
 from odoo.models import TableSQL
 from odoo.tools import SQL
+import xlsxwriter
 
 _logger = logging.getLogger(__name__)
 
@@ -373,7 +376,7 @@ class StockQuant(models.Model):
     def get_import_templates(self):
         return [{
             'label': _('Template for Inventory Adjustments'),
-            'template': '/stock/static/xlsx/stock_quant.xlsx'
+            'template': '/stock/pdf/import_template',
         }]
 
     @api.model
@@ -1276,7 +1279,7 @@ class StockQuant(models.Model):
 
     @api.model
     def _get_inventory_fields_write(self):
-        """ Returns a list of fields user can edit when he want to edit a quant in `inventory_mode`.
+        """ Returns a list of fields user can edit when he wants to edit a quant in `inventory_mode`.
         """
         fields = ['inventory_quantity', 'inventory_quantity_auto_apply', 'inventory_diff_quantity',
                   'inventory_date', 'user_id', 'inventory_quantity_set', 'is_outdated', 'lot_id',
