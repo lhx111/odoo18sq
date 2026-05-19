@@ -21,11 +21,11 @@ export class ReturnOrderDialog extends Component {
     setup() {
         this.dialog = useService("dialog");
         this.orm = useService("orm");
-        this.state =  useState({ returnableLines: [], returnReason: null });
-        this.url = `/my/orders/${this.props.saleOrderId}/download_return_label`;
-
+        this.state = useState({ returnableLines: [], returnReason: null });
+        
         onWillStart(async () => {
             this.content = await this._loadData();
+            this.url = this.content.download_label_url;
             this.state.returnableLines = this.content.returnable_lines;
             this.formatCurrency = (amount) => formatCurrency(amount, this.content.currency_id);
         });
@@ -48,49 +48,44 @@ export class ReturnOrderDialog extends Component {
 
     setQuantity(line, quantity) {
         line.quantity = Math.min(Math.max(quantity, 0), line.remaining_delivered_qty);
-        return true;
     }
 
     onReturnReasonChange(ev) {
         this.state.returnReason = ev.target.value;
     }
 
+    /**
+     * Open the confirmation dialog for downloading the return label.
+     * This method filters the selected return lines based on quantities, opens a confirmation
+     * dialog. The dialog allows the user to download the return request label and, if applicable,
+     * the specific extra label.
+     */
     async onContinue() {
         const selectedLines = this.state.returnableLines.filter(line => line.quantity);
-        const isSinglePickingWithLabel = (
-            selectedLines.length > 0
-            && selectedLines.every(
-                line => line.picking_id === selectedLines[0].picking_id
-            )
-            && !!selectedLines[0].shipping_label_url
-
-        );
-        let dialogProps = {
-            title: _t("Print the return request label."),
-            body: renderToMarkup("sale_stock.ReturnLabelBody", {
-                companyName: this.content.company_name,
-                warehouseAddress: this.content.warehouse_address,
-                isSinglePickingWithLabel: isSinglePickingWithLabel,
-            }),
-            confirmLabel: _t("Download Return Label"),
-            confirm: async () => await this._downloadReturnLabel(selectedLines),
-            size: "md",
-        }
-        // Don't display shiping label button for multiple pickings
-        if (isSinglePickingWithLabel) {
-            dialogProps = {
-                ...dialogProps,
-                // Used cancel button as downloading shipping label button
-                cancelLabel: _t("Download Shipping Label"),
-                cancel: () => this._downloadShippingLabel(selectedLines[0].shipping_label_url),
-            }
-        }
+        let dialogProps = this._getConfirmationDialogProps(selectedLines);
         this.dialog.add(ConfirmationDialog, dialogProps);
     }
 
     //--------------------------------------------------------------------------
     // Private
     //--------------------------------------------------------------------------
+
+    _getConfirmationDialogProps(selectedLines) {
+        return {
+            title: _t("Print the return request label."),
+            body: renderToMarkup("sale_stock.ReturnLabelBody", this._getReturnLabelBodyProps()),
+            confirmLabel: _t("Download Return Label"),
+            confirm: async () => await this._downloadReturnLabel(selectedLines),
+            size: "md",
+        };
+    }
+
+    _getReturnLabelBodyProps(selectedLines) {
+        return {
+            companyName: this.content.company_name,
+            warehouseAddress: this.content.warehouse_address,
+        };
+    }
 
     _downloadReturnLabel(selectedLines) {
         const pickingDetails = {};
@@ -111,9 +106,13 @@ export class ReturnOrderDialog extends Component {
         this.props.close();
     }
 
-    _downloadShippingLabel(shipping_label_url) {
-        window.open(shipping_label_url, "_blank");
-        this.props.close();
+
+    //--------------------------------------------------------------------------
+    // Getters
+    //--------------------------------------------------------------------------
+
+    get isReadyToContinue() {
+        return this.state.returnableLines.some(line => line.quantity > 0) && this.state.returnReason;
     }
 
 }

@@ -2,6 +2,7 @@
 
 import json
 from collections import defaultdict
+
 from markupsafe import Markup
 
 from odoo.exceptions import AccessError, MissingError
@@ -12,11 +13,7 @@ from odoo.addons.sale.controllers import portal as sale_portal
 
 
 class CustomerPortal(sale_portal.CustomerPortal):
-
-    @route(
-        "/return/order/content",
-        type="jsonrpc", auth="user", readonly=True
-    )
+    @route("/return/order/content", type="jsonrpc", auth="user", readonly=True)
     def return_order_content(self, order_id, access_token):
         """Prepare return details of order depending on deliveries.
 
@@ -30,17 +27,20 @@ class CustomerPortal(sale_portal.CustomerPortal):
                 "sale.order", order_id, access_token=access_token
             )
         except (AccessError, MissingError):
-            return request.redirect('/my')
+            return request.redirect("/my")
 
         return_data = {
             "company_name": sale_order.company_id.name,
             "currency_id": sale_order.currency_id.id,
+            "download_label_url": f"/my/orders/{sale_order.id}/download_return_label?access_token={
+                access_token
+            }",
             "warehouse_address": sale_order.warehouse_id.partner_id.address,
             "returnable_lines": [],
-            "return_reasons": [{
-                "id": reason.id,
-                "name": reason.name,
-            } for reason in request.env["return.reason"].search([])],
+            "return_reasons": [
+                {"id": reason.id, "name": reason.name}
+                for reason in request.env["return.reason"].search([])
+            ],
         }
         for line in sale_order.order_line:
             if not line._is_returnable():
@@ -49,6 +49,9 @@ class CustomerPortal(sale_portal.CustomerPortal):
                 "name": line.product_id.with_context(display_default_code=False).display_name,
                 "price": line.price_unit,
                 "product_id": line.product_id.id,
+                "product_img_url": f"/web/image/product.public.category/{
+                    line.product_id.id
+                }/image_128",
             }
             for move in line.move_ids:
                 picking = move.picking_id
@@ -61,7 +64,7 @@ class CustomerPortal(sale_portal.CustomerPortal):
                 if remaining_delivered_qty:
                     return_data["returnable_lines"].append({
                         **common_line_vals,
-                        **picking._get_return_details(),
+                        **picking._prepare_return_data(),
                         "remaining_delivered_qty": remaining_delivered_qty,
                         "lot_name": ", ".join(move.lot_ids.mapped("name")),
                     })
@@ -90,23 +93,39 @@ class CustomerPortal(sale_portal.CustomerPortal):
                 "sale.order", int(order_id), access_token=access_token
             )
         except (AccessError, MissingError):
-            return request.redirect('/my')
+            return request.redirect("/my")
 
         picking_details = json.loads(picking_details)
         qty_by_delivery = defaultdict(dict)
-        return_message = self.env._("A return label has been downloaded for the following products:<br/>")
+        return_message = self.env._(
+            "A return label has been downloaded for the following products:<br/>"
+        )
+        order_picking_ids = sale_order.picking_ids.ids
+        order_product_ids = sale_order.order_line.product_id.ids
 
         for picking_id, products_data in picking_details.items():
             picking_id = int(picking_id)
+            # Ensure picking belongs to the order.
+            if picking_id not in order_picking_ids:
+                continue
             picking = request.env["stock.picking"].browse(picking_id)
+            picking_product_ids = picking.sudo().move_ids.product_id.ids
             return_message += "<br/>%s" % (self.env._("%s:") % picking.display_name)
             for product_id, qty in products_data:
+                # Ensure product belongs to the order and picking.
+                if product_id not in order_product_ids or product_id not in picking_product_ids:
+                    continue
                 qty_by_delivery[picking_id][product_id] = qty
                 product = request.env["product.product"].browse(product_id)
                 return_message += "<br/>- %s" % (
-                    self.env._("%s x %s") % (
-                        qty, product.with_context(display_default_code=False).display_name
-                    )
+                    self.env._("%(quantity)s x %(product_name)s")
+                    % {
+                        "quantity": qty,
+                        "product_name": product
+                        .with_context(display_default_code=False)
+                        .sudo()
+                        .display_name,
+                    }
                 )
             return_message += "<br/>"
 
@@ -116,17 +135,24 @@ class CustomerPortal(sale_portal.CustomerPortal):
         return_data = {
             "wh_address_id": sale_order.warehouse_id.partner_id,
             "qty_by_delivery": qty_by_delivery,
-            "return_reason": self.env["return.reason"].browse(int(return_reason)),
+            "return_reason": return_reason,
         }
-        pdf = request.env['ir.actions.report'].sudo()._render_qweb_pdf(
-            "sale_stock.action_report_return_label",
-            list(qty_by_delivery.keys()), data=return_data,
-        )[0]
+        pdf = (
+            request
+            .env["ir.actions.report"]
+            .sudo()
+            ._render_qweb_pdf(
+                "sale_stock.action_report_return_label",
+                list(qty_by_delivery.keys()),
+                data=return_data,
+            )[0]
+        )
 
         pdfhttpheaders = [
-            ("Content-Disposition", content_disposition(
-                f"Return - {sale_order.name}.pdf", "inline"
-            )),
+            (
+                "Content-Disposition",
+                content_disposition(f"Return - {sale_order.name}.pdf", "inline"),
+            ),
             ("Content-Type", "application/pdf"),
             ("Content-Length", len(pdf)),
         ]
