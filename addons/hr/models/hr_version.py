@@ -313,6 +313,9 @@ class HrVersion(models.Model):
             if self.filtered(lambda v: v.employee_id and v.employee_id.version_ids <= self):
                 raise ValidationError(self.env._("Cannot archive all the active versions of an employee."))
 
+        if vals.get('contract_date_end') and len(self) == 1 and  self.date_version > fields.Date.to_date(vals.get('contract_date_end')):
+            raise ValidationError(self.env._("You can't set the version contract end date prior to the start of the version."))
+            
         if self.env.context.get('sync_contract_dates') or ("contract_date_start" not in vals and "contract_date_end" not in vals):
             return super().write(vals)
 
@@ -325,6 +328,9 @@ class HrVersion(models.Model):
             unique_versions = multiple_versions.filtered(lambda v: len(v.employee_id.version_ids) == 1)
             multiple_versions -= unique_versions
             if len(unique_versions):
+                if ('contract_date_end' not in vals and unique_versions.contract_date_end 
+                        and unique_versions.contract_date_end < fields.Date.to_date(vals.get('contract_date_start'))):
+                    vals["contract_date_end"] = False
                 unique_versions.with_context(sync_contract_dates=True).write({
                     **vals,
                     "date_version": vals["contract_date_start"]
@@ -338,7 +344,7 @@ class HrVersion(models.Model):
             for f_name, f_value in vals.items()
             if (f_name != 'contract_date_start' or not f_value) and f_name != 'contract_date_end'
         }
-        for employee, versions in multiple_versions.grouped('employee_id').items():
+        for employee, versions in multiple_versions.sorted('date_version').grouped('employee_id').items():
 
             dates_vals = {}
             first_version = next(iter(versions), versions)
@@ -353,16 +359,38 @@ class HrVersion(models.Model):
                 dates_vals["contract_date_end"] = first_version.contract_date_end
 
             if first_version.contract_date_start:
-                versions_to_sync = employee._get_contract_versions(
-                    date_start=first_version.contract_date_start,
-                    date_end=first_version.contract_date_end,
-                )
+                if "contract_date_end" in vals:
+                    # if we change the contract end date of a version, we have to check if its following versions are englobed in the contract
+                    versions_to_sync_by_version_date = employee._get_contract_versions(
+                        date_start=first_version.contract_date_start,
+                        date_end=date.max
+                    )
+                    versions_to_sync = {employee.id: {employee.id: self.env['hr.version'].browse(record.id for v in versions_to_sync_by_version_date[employee.id].values() for record in v)}}
+                else:
+                    versions_to_sync = employee._get_contract_versions(
+                        date_start=first_version.contract_date_start,
+                        date_end=first_version.contract_date_end,
+                    )
                 all_versions_to_sync = self.env['hr.version']
                 for contract_versions in versions_to_sync.values():
                     all_versions_to_sync |= next(iter(contract_versions.values()))
 
                 if all_versions_to_sync:
+                    # if we change the start date of a version B occurring after a version A, the start date of version A shouldn't change and the end date should be adapted
+                    prev_version = all_versions_to_sync.filtered(lambda v: v.date_start < first_version.date_start)[-1:]
+                    contract_date_end = False
+                    max_date = prev_version.contract_date_end or date.max
+                    if max_date > dates_vals.get('contract_date_start'):
+                        if'contract_date_start' in vals:
+                            contract_date_end =  dates_vals.get('contract_date_start') - relativedelta(days=1)
+                        else:
+                            contract_date_end = dates_vals.get('contract_date_end')
+                    prev_version_vals = {**dates_vals, 'contract_date_start': prev_version.contract_date_start,
+                     **({'contract_date_end': contract_date_end} if contract_date_end else {})}
+                    # we have to call write a first time on the previous version, otherwise there will be overlaps
                     all_versions_to_sync.with_context(sync_contract_dates=True).write(dates_vals)
+                    if prev_version and prev_version_vals != dates_vals:
+                        prev_version.with_context(sync_contract_dates=True).write(prev_version_vals)
 
             else:
                 versions.with_context(sync_contract_dates=True).write(dates_vals)
@@ -573,6 +601,11 @@ class HrVersion(models.Model):
                     date_version_end -= relativedelta(days=1)
 
             date_version_end = date_version_end or date.max
+            if version.contract_date_end and version.contract_date_end < version.date_version:
+                prev_version = self.filtered(lambda v: v.date_start < version.date_start)[-1:]
+                contract_date_start = prev_version[-1].date_version if prev_version and not prev_version.contract_date_end else version.date_version
+                vals = {'contract_date_end': False, 'contract_date_start': contract_date_start}
+                version.with_context(sync_contract_dates=True).write(vals)
             date_contract_end = version.contract_date_end or date.max
             date_departure = version.departure_date or date.max
             version.date_end = False
