@@ -217,7 +217,7 @@ test("dateFilterValueToString > year", function () {
 
 test("dateFilterValueToString > range", function () {
     expect(valueToString({ type: "range", from: "2022-01-01", to: "2022-12-31" })).toBe(
-        "January 1 – December 31, 2022"
+        "January 1 – December 31, 2022"
     );
     expect(valueToString({ type: "range", from: "2022-01-01", to: "2022-01-01" })).toBe(
         "January 1, 2022"
@@ -517,8 +517,14 @@ test("getFacetInfo for date values", async () => {
         title: "Date Filter",
         id: "1",
         separator: "or",
+<<<<<<< 3b25b58494ebd7abff676da4f0ffa5fdad390112
         operator: "",
         values: ["January 1 – December 31, 2022"],
+||||||| 6e9f23fc7c4f0645cedb727ebca590c89fd13b95
+        values: ["January 1 – December 31, 2022"],
+=======
+        values: ["January 1 – December 31, 2022"],
+>>>>>>> c8bab0926285feffbd5101ce1df32b62e9ca7409
     });
     expect(await getFacetInfo(env, filter, { type: "range", from: "2022-01-01" })).toEqual({
         title: "Date Filter",
