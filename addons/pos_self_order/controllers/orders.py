@@ -107,9 +107,10 @@ class PosSelfOrderController(http.Controller):
         pos_config = self._verify_pos_config(access_token)
         preset = pos_config.env['pos.preset'].browse(int(preset_id)) if preset_id else False
         existing_partner = pos_config.env['res.partner'].sudo().browse(int(partner_id)) if partner_id else False
+        api_key = request.env['ir.config_parameter'].sudo().get_str('google_address_autocomplete.google_places_api_key') or None
 
         if existing_partner and existing_partner.exists():
-            if preset and preset.exists() and preset.service_at == 'delivery':
+            if api_key and preset and preset.exists() and preset.service_at == 'delivery':
                 error = self._check_delivery_address_for_partner(preset, existing_partner)
                 if error:
                     return {'error': error}
@@ -130,7 +131,7 @@ class PosSelfOrderController(http.Controller):
             'state_id': state_id.id if state_id else False,
             'company_id': pos_config.company_id.id,
         })
-        if preset and preset.exists() and preset.service_at == 'delivery':
+        if api_key and preset and preset.exists() and preset.service_at == 'delivery':
             error = self._check_delivery_address_for_partner(preset, partner_sudo)
             if error:
                 return {'error': error}
