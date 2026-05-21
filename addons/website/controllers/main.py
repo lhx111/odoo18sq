@@ -513,6 +513,12 @@ class Website(Home):
             image_url = images_map.get(image_name)
             return image_url.replace('/small/', '/') if image_url else image_url
 
+        palette_map = {
+            f'o-color-{index}': color
+            for index, color in enumerate([color1, color2, color3, color4, color5], start=1)
+            if color
+        }
+
         for image_url in set(re.findall(r'/web/image/[^"\'\s,)]+', final_html)):
             mapped_image_url = get_mapped_image_url(image_url.replace('/web/image/', '', 1))
             if mapped_image_url:
@@ -532,6 +538,38 @@ class Website(Home):
             image_query = werkzeug.urls.url_encode({'image_url': mapped_image_url})
             shaped_url = f'{shaped_url}?{shape_query}&{image_query}' if shape_query else f'{shaped_url}?{image_query}'
             final_html = final_html.replace(shape_src, shaped_url)
+
+        def get_palette_preview_shape_url(shape_url):
+            decoded_shape_url = shape_url.replace('&amp;', '&')
+            parsed_shape_url = urllib.parse.urlsplit(decoded_shape_url)
+            shape_query_items = urllib.parse.parse_qsl(
+                parsed_shape_url.query, keep_blank_values=True
+            )
+            has_palette_color = False
+            updated_shape_query_items = []
+            for key, value in shape_query_items:
+                palette_color = palette_map.get(value)
+                if palette_color:
+                    value = palette_color
+                    has_palette_color = True
+                updated_shape_query_items.append((key, value))
+            if not has_palette_color:
+                return shape_url
+            updated_shape_url = urllib.parse.urlunsplit(
+                (
+                    parsed_shape_url.scheme,
+                    parsed_shape_url.netloc,
+                    parsed_shape_url.path,
+                    urllib.parse.urlencode(updated_shape_query_items),
+                    parsed_shape_url.fragment,
+                )
+            )
+            return updated_shape_url.replace('&', '&amp;') if '&amp;' in shape_url else updated_shape_url
+
+        for shape_url in set(re.findall(r'/(?:html_editor|web_editor)/shape/[^"\'\s)]+', final_html)):
+            updated_shape_url = get_palette_preview_shape_url(shape_url)
+            if updated_shape_url != shape_url:
+                final_html = final_html.replace(shape_url, updated_shape_url)
 
         def get_font_generic_family(font_name):
             if font_name in {'Playfair Display', 'Noto Serif', 'Arvo'}:
