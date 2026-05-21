@@ -158,8 +158,8 @@ EOF
 echo iotbox | tee /etc/hostname
 sed -i 's/\braspberrypi/iotbox/g' /etc/hosts
 
-# Prevent Wi-Fi blocking and remove man pages
-apt-get -y -qq purge rfkill man-db
+# Remove man pages
+apt-get -y -qq purge man-db
 
 # add Tailscale apt repository
 curl -fsSL https://pkgs.tailscale.com/stable/raspbian/bullseye.noarmor.gpg | tee /usr/share/keyrings/tailscale-archive-keyring.gpg > /dev/null
@@ -224,6 +224,7 @@ chown root:root /etc/logrotate.conf
 chmod 644 /etc/logrotate.conf
 
 systemctl unmask hostapd.service
+<<<<<<< dfd5070ffb01410b8399129ca46bd017d59551da
 systemctl set-default graphical.target
 
 systemctl enable \
@@ -243,6 +244,24 @@ systemctl disable \
     userconfig.service \
     nginx.service \
     dnsmasq.service
+||||||| 43c53e51fb68eca4915f9b02a5d6ca65596489f1
+systemctl disable hostapd.service
+systemctl disable cups-browsed.service
+systemctl disable userconfig.service
+systemctl enable labwc.service
+systemctl enable odoo.service
+systemctl enable odoo-led-manager.service
+systemctl enable sos.service
+=======
+systemctl disable hostapd.service
+systemctl disable cups-browsed.service
+systemctl disable userconfig.service
+systemctl enable labwc.service
+systemctl enable odoo.service
+systemctl enable odoo-led-manager.service
+systemctl enable odoo-bluetooth.service
+systemctl enable sos.service
+>>>>>>> 9367a933d185d10a8bf9e59dccddb3cb387f6c4e
 
 # create dirs for ramdisks
 create_ramdisk_dir () {
