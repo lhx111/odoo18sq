@@ -30,10 +30,10 @@
 <t t-name="web.TranslateText">
     <div class="row m-3">
         <div class="grid col-12">
-            <div class="g-col-4">
+            <div class="g-col-4 d-flex flex-row">
                 <label t-att-for="this.model.userLang" t-out="this.model.getLang(this.model.userLang).name" />
                 <Dropdown>
-                    <button class="btn" ><i class="oi oi-ellipsis-v" /></button>
+                    <button class="btn align-self-baseline" ><i class="oi oi-ellipsis-v" /></button>
                     <t t-set-slot="content">
                         <DropdownItem onSelected="() => this.model.resetToLang({ lang: this.model.userLang })">
                             <span>Apply to all languages</span>
