@@ -800,8 +800,16 @@ class ProductTemplate(models.Model):
         ('none', 'By Quantity'),
         ('lot', 'By Lots'),
         ('serial', 'By Unique Serial Number')],
-        string="Tracking",
-        compute='_compute_tracking', inverse='_set_tracking', store=True, readonly=False, precompute=True,
+        string="Tracking", compute='_compute_tracking', inverse='_set_tracking',
+        store=True, readonly=False, precompute=True,
+        help="Technical field to hold the product's actual tracking method.")
+    # Cosmetic unstored field to avoid confusing the user with `tracking` and `is_storable`.
+    reckoning = fields.Selection([
+        ('none', 'None'),
+        ('quantity', 'By Quantity'),
+        ('lot', 'By Lots'),
+        ('serial', 'By Unique Serial Number')],
+        string="Reckoning", compute='_compute_reckoning', inverse='_set_reckoning', search='_search_reckoning', store=False,
         help="Ensure the traceability of a storable product in your warehouse.")
     lot_sequence_id = fields.Many2one(
         'ir.sequence', 'Serial/Lot Numbers Sequence', default=lambda self: self.env.ref('stock.sequence_production_lots', raise_if_not_found=False),
@@ -970,6 +978,9 @@ class ProductTemplate(models.Model):
         product_variant_query = self.env['product.product']._search(domain)
         return [('product_variant_ids', 'in', product_variant_query)]
 
+    def _search_reckoning(self, operator, value):
+        return [('tracking', operator, {'none': False, 'quantity': 'none'}.get(value, value))]
+
     def _compute_nbr_reordering_rules(self):
         res = {k: {'nbr_reordering_rules': 0, 'reordering_min_qty': 0, 'reordering_max_qty': 0} for k in self.ids}
         product_data = self.env['stock.warehouse.orderpoint']._read_group([('product_id.product_tmpl_id', 'in', self.ids)], ['product_id'], ['__count', 'product_min_qty:sum', 'product_max_qty:sum'])
@@ -1004,6 +1015,25 @@ class ProductTemplate(models.Model):
     def _set_tracking(self):
         for template in self:
             template.write({'is_storable': bool(template.tracking) and template.type == 'consu'})
+
+    @api.depends('is_storable', 'tracking')
+    def _compute_reckoning(self):
+        for template in self:
+            match template.is_storable and template.tracking:
+                case False:
+                    template.reckoning = 'none'
+                case 'none':
+                    template.reckoning = 'quantity'
+                case tracking:
+                    template.reckoning = tracking
+
+    def _set_reckoning(self):
+        for template in self:
+            if (reckoning := template.reckoning) and reckoning != 'none':
+                template.is_storable = True
+                template.tracking = 'none' if reckoning == 'quantity' else reckoning
+            else:
+                template.tracking = template.is_storable = False
 
     @api.onchange('type')
     def _onchange_type(self):
