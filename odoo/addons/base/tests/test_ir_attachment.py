@@ -279,6 +279,35 @@ class TestIrAttachment(TransactionCaseWithUserDemo):
         self.assertLess(from_file_peak_memory_usage, file_read_peak_memory_usage // 2,
             "_from_path(file.name) must be much more memory efficient than create({'raw': file.read()})")
 
+    def test_16_create_unique_batch(self):
+        """
+        Verify batch supports in-batch res_id references
+        """
+        IrAttachment = self.env['ir.attachment']
+        variants = [
+            {
+                'images': [{
+                    'name': 'file1',
+                    'raw': self.blob1,
+                    'mimetype': 'image/webp',
+                }],
+            },
+            {
+                'images': [{
+                    'name': 'file2',
+                    'raw': self.blob2,
+                    'mimetype': 'image/webp',
+                }],
+            },
+        ]
+        ids = IrAttachment.create_unique_batch(variants)
+        attachments = IrAttachment.browse(ids)
+        self.assertEqual(
+            attachments[1].res_id,
+            attachments[0].id,
+            "res_id should link to first created attachment"
+        )
+
 
 @tagged('at_install', '-post_install')  # LEGACY at_install
 class TestPermissions(TransactionCaseWithUserDemo):
