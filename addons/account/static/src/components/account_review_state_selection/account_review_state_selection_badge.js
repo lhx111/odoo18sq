@@ -79,16 +79,21 @@ export class AccountReviewStateSelectionBadge extends Component {
         return `btn-outline-${decoration}`
     }
 
-    getDropdownItemDecoration(value) {
+    getDropdownItemDecoration(value, hasIcon = false) {
         const colorScheme = cookie.get("color_scheme");
         const decoration = this.props.options[value]?.decoration;
+        const decorationClassName = hasIcon ? "text" : "text-bg";
         if (decoration) {
             if (decoration === "muted") {
-                return colorScheme === 'dark' ? "text-bg-200" : "text-bg-300";
+                return colorScheme === 'dark' ? `${decorationClassName}-200` : `${decorationClassName}-300`;
             }
-            return `text-bg-${decoration}`;
+            return `${decorationClassName}-${decoration}`;
         }
-        return "text-bg-200";
+        return `${decorationClassName}-200`;
+    }
+
+    getIcon(value) {
+        return this.props.options[value]?.icon;
     }
 
     get additionalClassName() {
