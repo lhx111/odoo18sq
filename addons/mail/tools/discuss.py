@@ -782,8 +782,9 @@ class Store:
         def _get_value(self, record):
             res = super()._get_value(record)
             if self.value is not NO_VALUE and not isinstance(res, (models.Model, Store.Attr)):
-                # for a fake field, immediately wrap the value with the mode
-                return self._prepend_mode(res)
+                copy = self._copy_with_records([], record)
+                copy.value = self._prepend_mode(res)
+                return copy
             return res
 
         def _copy_with_records(self, records, calling_record):
@@ -797,7 +798,9 @@ class Store:
         def _add_to_store(self, store: "Store", target, key):
             self._sort_records()
             super()._add_to_store(store, target, key)
-            if not self.only_data and (self.records or self.mode == "REPLACE"):
+            if not self.only_data:
+                if self.value is NO_VALUE and not self.records and self.mode != "REPLACE":
+                    return
                 rel_val = self._get_id()
                 if self.mode == "REPLACE" or key not in target:
                     target[key] = rel_val
@@ -808,6 +811,8 @@ class Store:
 
         def _get_id(self):
             """Return the ids that can be used to insert the current relation in the store."""
+            if self.value is not NO_VALUE:
+                return self.value
             self._sort_records()
             res = [Store._get_one_id(record, self.as_thread) for record in self.records]
             return self._prepend_mode(res)
