@@ -31,13 +31,25 @@ class GoogleEventSync(models.AbstractModel):
         if 'need_sync' not in vals and vals.keys() & synced_fields and not self.env.user.google_synchronization_stopped:
             vals['need_sync'] = True
 
-        if 'calendar_id' in vals:
+        calendar_id = vals.get('calendar_id', False)
+        if calendar_id:
             for record in self:
-                # Do not update the last synced calendar if already set - It should only be cleared once we move it in google
-                if not record.last_google_calendar_sync_id:
-                    if record.calendar_id.is_primary:
-                        record.last_google_calendar_sync_id = 'primary'
-                    record.last_google_calendar_sync_id = record.calendar_id.google_id
+                if calendar_id in record._get_event_user().calendar_ids.ids:
+                    # Event was moved to another calendar of the same user - we need to keep a record of the previous
+                    # calendar id to be able to move it in Google later.
+                    # Do not update the last synced calendar if already set - It should only be cleared once we move it in Google
+                    if not record.last_google_calendar_sync_id:
+                        if record.calendar_id.is_primary:
+                            record.last_google_calendar_sync_id = 'primary'
+                        else:
+                            record.last_google_calendar_sync_id = record.calendar_id.google_id
+                elif record.calendar_id:
+                    # If the event is moved to another user's calendar, we should delete the event from the original owner's Google
+                    # calendar and let the new owner synchronize it to ensure the owner is correct on Google. This also prevents
+                    # potential access right issues if we tried to simply move the event to someone else's calendar.
+                    record.with_user(record._get_event_user())._google_delete(google_service, record.calendar_id, record.google_id)
+                    record.write({'google_id': False, 'last_google_calendar_sync_id': False, 'need_sync': True})
+                    pass
 
         result = super().write(vals)
         if self.env.user._get_google_sync_status() != "sync_paused":
@@ -90,7 +102,7 @@ class GoogleEventSync(models.AbstractModel):
         return writeable_values
 
     def _sync_odoo2google(self, google_service: GoogleCalendarService):
-        if not self or self.env.user._get_google_sync_status() != "sync_active":
+        if not self:
             return
         if self._active_name:
             records_to_sync = self.filtered(self._active_name)
