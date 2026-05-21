@@ -7,22 +7,6 @@
         </div>
     </t>
 
-    <t t-name="website.Configurator.WelcomeScreen">
-        <div class="o_configurator_screen h-100 d-flex flex-column o_welcome_screen">
-            <div class="o_configurator_screen_content d-flex h-100">
-                <div class="container align-self-center o_configurator_show">
-                    <div class="display-2 mb-2">Ready to build the <br class="d-none d-lg-inline"/>
-                    <b>perfect website?</b>
-                </div>
-                <div class="h1 fw-light mb-4 text-600">We'll set you up and running in <b>4 steps</b>
-                </div>
-                <button class="o_configurator_show btn btn-primary btn-lg px-4 py-2" t-on-click="this.goToDescription">Let's do it</button>
-            </div>
-        </div>
-        <SkipButton skip="this.props.skip"/>
-    </div>
-</t>
-
 <t t-name="website.Configurator.DescriptionScreen">
     <div class="o_configurator_screen h-100 d-flex flex-column o_description_screen"
          t-on-focusin="this.onConfiguratorScreenFocusin">

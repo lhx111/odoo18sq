@@ -89,22 +89,6 @@ export class SkipButton extends Component {
     };
 }
 
-export class WelcomeScreen extends Component {
-    static template = "website.Configurator.WelcomeScreen";
-    static components = { SkipButton };
-    static props = {
-        skip: Function,
-        navigate: Function,
-    };
-    setup() {
-        this.state = useStore();
-    }
-
-    goToDescription() {
-        this.props.navigate(ROUTES.descriptionScreen);
-    }
-}
-
 export class DescriptionScreen extends Component {
     static template = "website.Configurator.DescriptionScreen";
     static components = { SkipButton, AutoComplete };
@@ -1259,7 +1243,6 @@ export function useStore() {
 
 export class Configurator extends Component {
     static components = {
-        WelcomeScreen,
         DescriptionScreen,
         PaletteSelectionScreen,
         FeaturesSelectionScreen,
@@ -1283,7 +1266,7 @@ export class Configurator extends Component {
             }
         });
 
-        const initialStep = router.current.step;
+        const initialStep = router.current.step || ROUTES.descriptionScreen;
         const store = reactive(new Store(), () => this.updateStorage(store));
 
         this.state = useState({
@@ -1341,7 +1324,7 @@ export class Configurator extends Component {
         } else if (this.state.currentStep === ROUTES.themeSelectionScreen) {
             return ThemeSelectionScreen;
         }
-        return WelcomeScreen;
+        return DescriptionScreen;
     }
 
     get componentProps() {
