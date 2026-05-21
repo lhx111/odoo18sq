@@ -146,6 +146,7 @@ class PurchaseBillLineMatch(models.Model):
         bill = self.env['account.move'].create({
             'move_type': 'in_invoice',
             'partner_id': partner.id,
+            'currency_id': po_lines.currency_id.id if len(po_lines.currency_id) == 1 else self.env.company.currency_id.id
         })
         bill._add_purchase_order_lines(po_lines)
         return bill._get_records_action()
