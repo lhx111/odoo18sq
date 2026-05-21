@@ -21,34 +21,21 @@
             <t t-foreach="this.state.categories" t-as="category" t-key="category.id">
                 <t t-if="category.icons.length">
                     <!-- Material Symbols and Odoo UI icons: rendered via the data-icon attribute -->
-                    <t t-if="category.source !== 'fa'">
-                        <t t-foreach="category.icons" t-as="icon" t-key="icon.id">
-                            <t t-foreach="[false, true]" t-as="filled" t-key="filled">
-                                <span
-                                    t-if="!filled || icon.hasFilledVersion"
-                                    t-att-title="icon.name"
-                                    t-att-aria-label="icon.name"
-                                    role="img"
-                                    class="font-icons-icon oi m-2 fs-2 p-3 cursor-pointer text-center"
-                                    t-att-data-icon="icon.dataIcon"
-                                    t-att-class="{
-                                        o_we_attachment_selected: this.selectedMediaIds.includes(icon.id),
-                                        'oi-filled': filled,
-                                    }"
-                                    t-on-click="() => this.onClickIcon(category, icon, filled)"/>
-                            </t>
+                    <t t-foreach="category.icons" t-as="icon" t-key="icon.id">
+                        <t t-foreach="[false, true]" t-as="filled" t-key="filled">
+                            <span
+                                t-if="!filled || icon.hasFilledVersion"
+                                t-att-title="icon.name"
+                                t-att-aria-label="icon.name"
+                                role="img"
+                                class="font-icons-icon oi m-2 fs-2 p-3 cursor-pointer text-center"
+                                t-att-data-icon="icon.dataIcon"
+                                t-att-class="{
+                                    o_we_attachment_selected: this.selectedMediaIds.includes(icon.id),
+                                    'oi-filled': filled,
+                                }"
+                                t-on-click="() => this.onClickIcon(category, icon, filled)"/>
                         </t>
-                    </t>
-                    <!-- Legacy FontAwesome icons: rendered via CSS class names -->
-                    <t t-else="">
-                        <span t-foreach="category.icons" t-as="icon" t-key="icon.id"
-                            t-att-title="icon.names[0]"
-                            t-att-aria-label="icon.names[0]"
-                            role="img"
-                            class="font-icons-icon m-2 fs-2 p-3 cursor-pointer text-center"
-                            t-att-class="{ o_we_attachment_selected: this.selectedMediaIds.includes(icon.id) }"
-                            t-attf-class="{{ category.base }} {{ icon.names[0] }}"
-                            t-on-click="() => this.onClickIcon(category, icon)"/>
                     </t>
                 </t>
             </t>

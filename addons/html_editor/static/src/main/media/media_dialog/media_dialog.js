@@ -5,7 +5,6 @@ import { Dialog } from "@web/core/dialog/dialog";
 import { Notebook } from "@web/core/notebook/notebook";
 
 import { Component } from "@odoo/owl";
-import { iconClasses } from "@html_editor/utils/dom_info";
 import { TABS, renderMedia } from "./media_dialog_utils";
 
 const DEFAULT_SEQUENCE = 50;
@@ -146,50 +145,21 @@ export class MediaDialog extends Component {
                 this.props.media &&
                 TABS.ICONS.Component.tagNames.includes(this.props.media.tagName)
             ) {
-                const dataIcon = this.props.media.dataset.icon;
-                const classes = this.props.media.className.split(/\s+/);
-
-                if (dataIcon) {
-                    // Material Symbols or Odoo UI icon: identified by the data-icon attribute
-                    for (const category of categories) {
-                        if (category.source === "fa") {
-                            continue;
-                        }
-                        const selectedIcon = category.icons.find(
-                            (icon) => icon.dataIcon === dataIcon
-                        );
-                        if (selectedIcon) {
-                            this.selectMedia(selectedIcon, TABS.ICONS.id);
-                            break;
-                        }
+                // Material Symbols or Odoo UI icon: identified by the data-icon attribute
+                for (const category of categories) {
+                    if (category.source === "fa") {
+                        continue;
                     }
-                    // No initialIconClasses needed: data-icon is overwritten by createElements,
-                    // and "oi" is the shared base class preserved across icon changes.
-                } else {
-                    // Legacy FontAwesome icon: identified by CSS class names
-                    let found = false;
-                    for (const category of categories) {
-                        if (category.source !== "fa" || !classes.includes(category.base)) {
-                            continue;
-                        }
-                        const selectedIcon = category.icons.find((icon) =>
-                            icon.names.some((name) => classes.includes(name))
-                        );
-                        if (selectedIcon) {
-                            this.initialIconClasses.push(...selectedIcon.names);
-                            this.selectMedia(selectedIcon, TABS.ICONS.id);
-                            found = true;
-                            break;
-                        }
-                    }
-                    if (!found) {
-                        const iconRegex = new RegExp(
-                            `\\b(?:${iconClasses.join("|")})(?:-\\S+)?\\b`
-                        );
-                        const fallbackIconClasses = classes.filter((cls) => iconRegex.test(cls));
-                        this.initialIconClasses.push(...fallbackIconClasses);
+                    const selectedIcon = category.icons.find(
+                        (icon) => icon.dataIcon === this.props.media.dataset.icon
+                    );
+                    if (selectedIcon) {
+                        this.selectMedia(selectedIcon, TABS.ICONS.id);
+                        break;
                     }
                 }
+                // No initialIconClasses needed: data-icon is overwritten by createElements,
+                // and "oi" is the shared base class preserved across icon changes.
             }
         }
         this.props.extraTabs.forEach((tab) => this.addTab(tab));

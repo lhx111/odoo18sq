@@ -1,7 +1,5 @@
 import { useState } from "@web/owl2/utils";
 import { SearchMedia } from "./search_media";
-import { fonts } from "@html_editor/utils/fonts";
-import { _t } from "@web/core/l10n/translation";
 import { MS_ICONS_BY_CATEGORY, MS_CATEGORY_LABELS } from "./material_symbols_icons";
 import MS_ICONS from "./ms_icons";
 import OI_ICONS from "./oi_icons";
@@ -123,17 +121,12 @@ export class IconSelector extends Component {
     static createElements(selectedMedia) {
         return selectedMedia.map((icon) => {
             const iconEl = document.createElement("span");
-            if (icon.source === "fa") {
-                // Legacy FontAwesome: icon is identified by CSS classes
-                iconEl.classList.add(icon.fontBase, icon.names[0]);
-            } else {
-                // Material Symbols and Odoo UI icons: icon is identified by data-icon attribute
-                iconEl.classList.add("oi");
-                if (icon.filled) {
-                    iconEl.classList.add("oi-filled");
-                }
-                iconEl.dataset.icon = icon.dataIcon;
+            // Material Symbols and Odoo UI icons: icon is identified by data-icon attribute
+            iconEl.classList.add("oi");
+            if (icon.filled) {
+                iconEl.classList.add("oi-filled");
             }
+            iconEl.dataset.icon = icon.dataIcon;
             return iconEl;
         });
     }
@@ -142,7 +135,6 @@ export class IconSelector extends Component {
      * Builds the full list of icon categories for the picker, merging:
      *   1. Material Symbols (from the bundled icons data module)
      *   2. Odoo UI custom icons (brands, views, misc)
-     *   3. Legacy FontAwesome icons (CSS-parsed, kept for retro-compatibility)
      *
      * @returns {Array.<{id: string, label: string, source: string, base: string, icons: Array}>}
      */
@@ -180,34 +172,6 @@ export class IconSelector extends Component {
             })),
         }));
 
-        // 3. Legacy FontAwesome — CSS-parsed, same logic as before
-        fonts.computeFonts();
-        const faCategories = fonts.fontIcons.map(({ cssData, base }) => {
-            const uniqueIcons = Array.from(
-                new Map(
-                    cssData.map((icon) => {
-                        const alias = icon.names.join(",");
-                        const id = `${base}_${alias}`;
-                        const searchTerms = alias
-                            .replace(/fa-/g, "")
-                            .replace(/,/g, " ")
-                            .toLowerCase();
-                        return [
-                            id,
-                            { ...icon, alias, id, searchTerms, source: "fa", fontBase: base },
-                        ];
-                    })
-                ).values()
-            );
-            return {
-                id: `fa_${base}`,
-                label: _t("Legacy (FontAwesome)"),
-                source: "fa",
-                base,
-                icons: uniqueIcons,
-            };
-        });
-
-        return [...msCategories, ...oiCategories, ...faCategories];
+        return [...msCategories, ...oiCategories];
     }
 }
