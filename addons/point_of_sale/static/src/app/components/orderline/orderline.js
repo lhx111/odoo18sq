@@ -3,6 +3,7 @@ import { Component } from "@odoo/owl";
 import { useTimedPress } from "@point_of_sale/app/utils/use_timed_press";
 import { formatCurrency } from "@web/core/currency";
 import { BadgeTag } from "@web/core/tags_list/badge_tag";
+import { _t } from "@web/core/l10n/translation";
 
 export class Orderline extends Component {
     static components = { BadgeTag };
@@ -102,6 +103,21 @@ export class Orderline extends Component {
         const priceUnit = `${line.currencyDisplayPriceUnit} / ${
             line.product_id?.uom_id?.name || ""
         }`;
+        let serviceFeeAmount = false;
+        let serviceFeeDescription = false;
+        if (line.isServiceFeeLine()) {
+            const preset = line.order_id?.preset_id;
+            if (preset) {
+                serviceFeeAmount =
+                    preset.service_fee_type === "percentage"
+                        ? preset.service_fee_amount * 100 + "%"
+                        : line.currencyDisplayPrice;
+                serviceFeeDescription =
+                    preset.service_fee_based_on === "pre_discount"
+                        ? _t(" (before discount)")
+                        : _t(" (after discount)");
+            }
+        }
         return {
             name: line.orderDisplayProductName.name,
             attributeString:
@@ -116,6 +132,9 @@ export class Orderline extends Component {
             productImage: this.props.showImage && imageUrl,
             taxGroup: this.props.showTaxGroup && taxGroup,
             price: this.line.currencyDisplayPrice,
+            isServiceFeeLine: line.isServiceFeeLine(),
+            serviceFeeAmount: serviceFeeAmount || "",
+            serviceFeeDescription: serviceFeeDescription || "",
         };
     }
 }
