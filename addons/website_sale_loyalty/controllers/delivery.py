@@ -43,5 +43,5 @@ class WebsiteSaleLoyaltyDelivery(Delivery):
         res['discount_reward_amounts'] = [
             to_html(sum(lines.mapped('price_subtotal')))
             for lines in groupable_lines.grouped('reward_id').values()
-        ] + [to_html(line.price_subtotal) for line in discount_lines - groupable_lines]
+        ] + [to_html(sum(lines.mapped('price_subtotal'))) for lines in (discount_lines - groupable_lines).grouped('reward_id').values()]
         return res
