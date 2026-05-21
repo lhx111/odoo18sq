@@ -25,8 +25,6 @@
                         onSubmit="this.props.onResult"
                         placeholder="this.props.placeholder"
                         inputFocus="false"
-                        customInputClass="this.props.customInputClass"
-                        customButtonClass="this.props.customButtonClass"
                     />
                 </div>
             </div>

@@ -9,8 +9,6 @@ export class BarcodeInput extends Component {
         onSubmit: Function,
         placeholder: { type: String, optional: true },
         inputFocus: { type: Boolean, optional: true },
-        customInputClass: { type: String, optional: true },
-        customButtonClass: { type: String, optional: true },
     };
     static defaultProps = {
         placeholder: _t("Enter a barcode..."),

@@ -15,8 +15,6 @@ export class BarcodeView extends Component {
         ...BarcodeVideoScanner.props,
         slots: { type: Object, optional: true },
         inputFocus: { type: Boolean, optional: true },
-        customInputClass: { type: String, optional: true },
-        customButtonClass: { type: String, optional: true },
     }
 
     setup() {

@@ -7,13 +7,13 @@
                 t-custom-model="this.state.barcode"
                 type="text"
                 name="barcode"
-                t-attf-class="form-control {{ this.props.customInputClass || '' }}"
+                class="form-control o_barcode_input"
                 t-custom-ref="manualBarcode"
                 t-att-placeholder="this.props.placeholder"
                 t-on-keydown="this._onKeydown"
             />
             <button
-                t-attf-class="input-group-text {{ this.props.customButtonClass || '' }}"
+                class="input-group-text o_barcode_btn"
                 t-att-disabled="!this.state.barcode"
                 t-on-click.prevent="(ev) => this.props.onSubmit(this.state.barcode)">
                 Apply
