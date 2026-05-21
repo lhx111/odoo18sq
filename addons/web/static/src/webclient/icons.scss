@@ -1221,12 +1221,9 @@ $ms-rtl-icons:
     @include icon-content("event_busy");
 }
 
-.fa-camera {
-    @include icon-content("photo_camera");
-}
-
+.fa-camera,
 .fa-camera-retro {
-    @include icon-content("camera_alt");
+    @include icon-content("photo_camera");
 }
 
 .fa-caret-down {
@@ -3665,7 +3662,7 @@ $ms-rtl-icons:
 }
 
 .fa-weibo {
-    @include icon-content("e820");
+    @include icon-content("\e820");
     --icon-font-family: #{$oi-font-family};
 }
 

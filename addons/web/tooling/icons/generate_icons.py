@@ -1,42 +1,36 @@
 #!/usr/bin/env python3
 
-"""CLI command: odoo-bin generate_icons
+"""
+Utility script to generate optimized subsets of the Material Symbols icons
+for Odoo.
 
 Two-stage pipeline:
 
 1. **Download** — fetch a variable WOFF2 subset for the requested icons from the
-   Google Fonts API (both *Outlined* and *Sharp* variants).  The subset is small
-   (~39 kb for 350 icons) and has the FILL axis intact.
+   Google Fonts API (both *Outlined* and *Sharp* variants).
 
-2. **Process** — use fontTools to bake the FILL axis into two static glyph ranges
-   and map them to Unicode Private Use Area (PUA) code points::
+2. **Process** — instantiate two static builds (FILL=0 and FILL=1), detect which
+   icons have a distinct filled shape, strip unused glyphs with fontext, and
+   merge both builds into a single optimized WOFF2.  Filled glyphs use a ``_f``
+   suffix on the ligature sequence::
 
-       U+E000 … U+E000+N-1   → outlined glyphs  (FILL=0)
-       U+E000+N … U+E000+2N-1 → filled glyphs    (FILL=1)
+       "home"   → outlined glyph
+       "home_f" → filled glyph
 
-   The resulting WOFF2 has **no variable axes** — fill is toggled purely by CSS::
-
-       [data-icon="favorite"]::before         { content: "\\E06D"; }  /* outlined */
-       [data-icon="favorite"].oi-filled::before { content: "\\E199"; }  /* filled   */
-
-This eliminates the need to keep full (450 kb) source fonts in the repository.
-Font size scales linearly: ~22 kb for 350 icons regardless of which icons are
-requested (unlike the variable ligature approach whose size is non-linear).
+This eliminates the need to keep full source fonts in the repository.
 
 Outputs
 -------
-* ``static/src/fonts/ms_pua_outlined.woff2``
-* ``static/src/fonts/ms_pua_sharp.woff2``
-* ``static/src/_icons_variables.scss``        — ``$icon-pua-map``, ``$icon-*`` vars
-* ``static/src/icons_pua.scss``               — per-icon ``::before`` rules
-* ``static/src/data/icons_pua_map.json``      — JS consumer map
+* ``static/src/libs/materialsymbols/material_symbols_outlined_subset.woff2``
+* ``static/src/libs/materialsymbols/material_symbols_sharp_subset.woff2``
+* ``static/src/libs/materialsymbols/material_symbols_{outlined,sharp}.css``
+* ``html_editor/.../ms_icons.js``  — icon list with fill-variant flags
 
 Usage
 -----
 ::
 
-    python odoo-bin --addons-path=addons generate_icons
-    python odoo-bin --addons-path=addons generate_icons --dry-run
+    python3 generate_icons.py
 
 Dependencies
 ------------
@@ -45,9 +39,6 @@ Dependencies
     pip install fonttools brotli
 """
 
-import argparse
-import json
-import logging
 import re
 import subprocess
 import sys
@@ -59,9 +50,7 @@ from pathlib import Path
 
 try:
     from fontTools.misc.transform import Transform
-    from fontTools.pens.recordingPen import RecordingPen
-    from fontTools.pens.transformPen import TransformPen
-    from fontTools.pens.ttGlyphPen import TTGlyphPen
+    from fontTools.pens import recordingPen, transformPen, ttGlyphPen
     from fontTools.ttLib import TTFont
     from fontTools.varLib import instancer as vl_instancer
 except ImportError as exc:
@@ -72,67 +61,43 @@ except ImportError as exc:
     ) from exc
 
 
-_logger = logging.getLogger(__name__)
-
-GOOGLE_FONTS_API = "https://fonts.googleapis.com/css2"
-GOOGLE_USER_AGENT = (
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/124.0.0.0 Safari/537.36"
-)
+def load_wishlist() -> set[str]:
+    wishlist_path = Path(__file__).resolve().parent / 'icons_wishlist.txt'
+    if not wishlist_path.is_file():
+        sys.exit(f"Wishlist not found: {wishlist_path}")
+    with wishlist_path.open(encoding='utf-8') as fh:
+        return sorted(line.strip() for line in fh if line.strip() and not line.startswith('#'))
 
 
-# ---------------------------------------------------------------------------
-# Stage 1 — Download from Google Fonts
-# ---------------------------------------------------------------------------
-
-def load_wishlist(path: Path) -> list[str]:
-    with path.open(encoding='utf-8') as fh:
-        return [line.strip() for line in fh if line.strip() and not line.startswith('#')]
-
-
-def _fetch_google_font(style: str, icon_names: list[str]) -> bytes:
-    """Download a variable WOFF2 subset from Google Fonts.
-
-    The returned font is a ~39 kb variable font with the FILL axis intact and
-    a full GSUB ligature table — exactly what we need for Stage 2 processing.
-    """
-    sorted_names = sorted(icon_names)
-    family = f"Material+Symbols+{style}"
-    icons_param = ",".join(sorted_names)
-    url = (
-        f"{GOOGLE_FONTS_API}"
-        f"?family={family}:opsz,wght,FILL,GRAD@24,400,0..1,0"
-        f"&icon_names={icons_param}"
+def fetch_google_font(style: str, icon_names: list[str]) -> bytes:
+    req = urllib.request.Request(
+        "https://fonts.googleapis.com/css2"
+        f"?family=Material+Symbols+{style}:opsz,wght,FILL,GRAD@24,400,0..1,0"
+        f"&icon_names={','.join(icon_names)}",
+        headers={
+            "User-Agent":
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/124.0.0.0 Safari/537.36",
+        },
     )
-    _logger.info("Fetching Google Fonts CSS (%s, %d icons)…", style, len(sorted_names))
-    req = urllib.request.Request(url, headers={"User-Agent": GOOGLE_USER_AGENT})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            css = resp.read().decode("utf-8")
-    except Exception as exc:
-        raise SystemExit(f"Failed to fetch Google Fonts CSS: {exc}") from exc
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        css = resp.read().decode("utf-8")
 
     match = re.search(r"url\((https://fonts\.gstatic\.com/[^)]+)\)", css)
     if not match:
         raise SystemExit(
             f"Could not find a font URL in the Google Fonts CSS response.\n"
-            f"Response preview:\n{css[:600]}"
+            f"Response preview:\n{css[:600]}",
         )
+
     font_url = match.group(1)
-    _logger.info("Downloading variable font from gstatic.com…")
-    try:
-        with urllib.request.urlopen(font_url, timeout=60) as resp:
-            return resp.read()
-    except Exception as exc:
-        raise SystemExit(f"Failed to download font binary: {exc}") from exc
+    with urllib.request.urlopen(font_url, timeout=60) as resp:
+        buff = resp.read()
+        return TTFont(BytesIO(buff), recalcBBoxes=False, recalcTimestamp=False)
 
 
-# ---------------------------------------------------------------------------
-# Stage 2 — GSUB resolution
-# ---------------------------------------------------------------------------
-
-def _detect_fill_variants(font0, font1, icon_to_glyph: dict, icon_names: list) -> set:
+def detect_filled_variants(font0: TTFont, font1: TTFont, glyphs_map: dict) -> set:
     """Return the subset of icon_names whose glyph outline actually differs
     between FILL=0 (font0) and FILL=1 (font1).
 
@@ -144,15 +109,15 @@ def _detect_fill_variants(font0, font1, icon_to_glyph: dict, icon_names: list) -
     gs1 = font1.getGlyphSet()
     has_fill = set()
 
-    for name in icon_names:
-        glyph_name = icon_to_glyph.get(name)
+    for name in glyphs_map:
+        glyph_name = glyphs_map.get(name)
         if not glyph_name:
             continue
-        pen0, pen1 = RecordingPen(), RecordingPen()
+        pen0, pen1 = recordingPen.RecordingPen(), recordingPen.RecordingPen()
         try:
             gs0[glyph_name].draw(pen0)
             gs1[glyph_name].draw(pen1)
-        except Exception:
+        except Exception as e:
             has_fill.add(name)   # cannot compare → assume fill exists
             continue
         if pen0.value != pen1.value:
@@ -160,7 +125,8 @@ def _detect_fill_variants(font0, font1, icon_to_glyph: dict, icon_names: list) -
 
     return has_fill
 
-def _real_subtables(lookup):
+
+def real_subtables(lookup):
     """Yield (lookup_type, subtable), unwrapping type-7 Extension lookups."""
     if lookup.LookupType == 7:
         for sub in lookup.SubTable:
@@ -170,7 +136,7 @@ def _real_subtables(lookup):
             yield lookup.LookupType, sub
 
 
-def _apply_liga(sub, seq: list) -> list:
+def apply_liga(sub, seq: list) -> list:
     if not seq or not hasattr(sub, 'ligatures') or seq[0] not in sub.ligatures:
         return seq
     for lig in sub.ligatures[seq[0]]:
@@ -180,14 +146,15 @@ def _apply_liga(sub, seq: list) -> list:
     return seq
 
 
-def _resolve_icons(font, icon_names: list[str]) -> dict[str, str]:
+def resolve_icons(font, icon_names: list[str]) -> dict[str, str]:
     """Return {icon_name: glyph_name} by tracing each name through GSUB.
 
     Uses a two-pass strategy:
 
     1. **Type-4 only** (ligature substitutions) — resolves to the base variable
        glyph (``uniE87D``, ``uniE88A`` …) that retains the FILL axis variation
-       in ``gvar``.  This is the preferred target for PUA mapping.
+       in ``gvar``.  Preferred because the FILL variation data is needed to
+       produce distinct outlined / filled glyphs.
 
     2. **Full chain** (type-1 + type-4) — fallback for icons whose sequence
        cannot be resolved by ligature lookup alone.  Type-1 (single
@@ -206,29 +173,34 @@ def _resolve_icons(font, icon_names: list[str]) -> dict[str, str]:
             changed = True
             while changed:
                 changed = False
-                for ltype, sub in _real_subtables(lookup):
+                for ltype, sub in real_subtables(lookup):
                     if ltype == 1 and use_type1:
                         new = [
-                            (sub.mapping.get(g, g) if hasattr(sub, 'mapping') else g)
+                            (sub.mapping.get(g, g) if hasattr(
+                                sub, 'mapping') else g)
                             for g in seq
                         ]
                         if new != seq:
-                            seq = new; changed = True
+                            seq = new
+                            changed = True
                     elif ltype == 4:
                         new, i = [], 0
                         while i < len(seq):
-                            r = _apply_liga(sub, seq[i:])
+                            r = apply_liga(sub, seq[i:])
                             if r != seq[i:]:
-                                new.extend(r); i = len(seq); changed = True
+                                new.extend(r)
+                                i = len(seq)
+                                changed = True
                             else:
-                                new.append(seq[i]); i += 1
+                                new.append(seq[i])
+                                i += 1
                         seq = new
         return seq[0] if len(seq) == 1 else None
 
     results = {}
     for name in icon_names:
         # Prefer type-4-only result — it keeps the variable glyph whose FILL
-        # axis variation lets us generate distinct outlined / filled PUA glyphs.
+        # axis variation lets us generate distinct outlined / filled glyphs.
         g = _run(name, use_type1=False)
         if g is None:
             # Cannot resolve with ligatures alone; fall back to full chain.
@@ -238,7 +210,7 @@ def _resolve_icons(font, icon_names: list[str]) -> dict[str, str]:
     return results
 
 
-def _add_suffix_to_symbols(font: TTFont, suffix: str) -> TTFont:
+def add_suffix_to_symbols(font: TTFont, suffix: str) -> TTFont:
     """
     Appends `suffix` to the input string of every ligature in the font
     (GSUB type-4, including Extension-wrapped type-6 lookups).
@@ -259,7 +231,7 @@ def _add_suffix_to_symbols(font: TTFont, suffix: str) -> TTFont:
         if glyph_name is None:
             raise ValueError(
                 f"No glyph found for character {ch!r} (U+{cp:04X}) in font. "
-                f"The font must contain all characters in the suffix."
+                f"The font must contain all characters in the suffix.",
             )
         suffix_glyphs.append(glyph_name)
 
@@ -282,67 +254,82 @@ def _add_suffix_to_symbols(font: TTFont, suffix: str) -> TTFont:
     return font
 
 
-def _concat_fonts(font_a: TTFont, font_b: TTFont) -> TTFont:
+def concat_fonts(font0: TTFont, font1: TTFont) -> TTFont:
     """
     Merge font_b into font_a and return font_a.
 
     - All glyphs from font_b are copied into font_a (skipping duplicates).
-    - All GSUB LigatureSubst (type-4) lookups from font_b are appended
-        to font_a's GSUB LookupList.
+    - All GSUB LigatureSubst (type-4) lookups from font_b are prepended
+        to font_a's GSUB LookupList so that font_b's (longer) sequences
+        are tried before font_a's and are not pre-empted by a shorter match.
     - cmap entries from font_b are merged into font_a (font_a wins on conflict).
     """
-    glyph_order_a = set(font_a.getGlyphOrder())
+    glyph_order_a = set(font0.getGlyphOrder())
 
     # 1. Copy glyphs from font_b that don't already exist in font_a
-    new_glyphs = [name for name in font_b.getGlyphOrder() if name not in glyph_order_a]
+    new_glyphs = [name for name in font1.getGlyphOrder()
+                  if name not in glyph_order_a]
 
     for name in new_glyphs:
-        font_a["glyf"].glyphs[name] = deepcopy(font_b["glyf"].glyphs[name])
-        font_a["hmtx"].metrics[name] = font_b["hmtx"].metrics[name]
-        if "gvar" in font_b and "gvar" in font_a and name in font_b["gvar"].variations:
-            font_a["gvar"].variations[name] = deepcopy(font_b["gvar"].variations[name])
+        font0["glyf"].glyphs[name] = deepcopy(font1["glyf"].glyphs[name])
+        font0["hmtx"].metrics[name] = font1["hmtx"].metrics[name]
+        if "gvar" in font1 and "gvar" in font0 and name in font1["gvar"].variations:
+            font0["gvar"].variations[name] = deepcopy(
+                font1["gvar"].variations[name])
 
-    font_a.setGlyphOrder(font_a.getGlyphOrder() + new_glyphs)
+    font0.setGlyphOrder(font0.getGlyphOrder() + new_glyphs)
 
-    # 2. Append GSUB ligature lookups from font_b into font_a
-    gsub_a = font_a.get("GSUB")
-    gsub_b = font_b.get("GSUB")
+    # 2. Prepend GSUB ligature lookups from font_b into font_a
+    # font_b's ligatures must come *before* font_a's in the lookup list so that
+    # longer sequences (e.g. "home_f") are tried first and not pre-empted by a
+    # shorter prefix match (e.g. "home") from font_a.
+    gsub_a = font0.get("GSUB")
+    gsub_b = font1.get("GSUB")
 
     if gsub_b and gsub_a:
         lookups_a = gsub_a.table.LookupList.Lookup
         lookups_b = gsub_b.table.LookupList.Lookup
 
-        # Collect type-4 lookup indices from font_b (unwrapping extensions)
+        # Collect type-4 lookups from font_b (unwrapping extensions)
+        new_lookups = []
         for lookup in lookups_b:
             for subtable in lookup.SubTable:
                 real = getattr(subtable, "ExtSubTable", subtable)
                 if real.LookupType == 4:
-                    lookups_a.append(deepcopy(lookup))
+                    new_lookups.append(deepcopy(lookup))
                     break
 
-        # Add the new lookup indices to every FeatureRecord that uses ligatures
-        n_lookups_a_original = len(lookups_a) - sum(
-            1 for lk in lookups_b
-            if any(getattr(getattr(st, "ExtSubTable", st), "LookupType", None) == 4
-                    for st in lk.SubTable)
-        )
-        new_indices = list(range(n_lookups_a_original, len(lookups_a)))
+        n_new = len(new_lookups)
+        if n_new:
+            # Shift all existing feature-record indices to make room for the
+            # n_new lookups that will occupy positions 0..n_new-1.
+            for feature_record in gsub_a.table.FeatureList.FeatureRecord:
+                feature = feature_record.Feature
+                feature.LookupListIndex = [
+                    i + n_new for i in feature.LookupListIndex]
 
-        for feature_record in gsub_a.table.FeatureList.FeatureRecord:
-            feature = feature_record.Feature
-            if any(i < n_lookups_a_original and
+            # Prepend font_b's lookups so they are applied first.
+            lookups_a[:] = new_lookups + list(lookups_a)
+
+            # Add the new indices to every FeatureRecord that already references
+            # a type-4 lookup from font_a (now shifted by n_new).
+            new_indices = list(range(n_new))
+            for feature_record in gsub_a.table.FeatureList.FeatureRecord:
+                feature = feature_record.Feature
+                if any(
                     any(getattr(getattr(st, "ExtSubTable", st), "LookupType", None) == 4
                         for st in lookups_a[i].SubTable)
-                    for i in feature.LookupListIndex):
-                for idx in new_indices:
-                    if idx not in feature.LookupListIndex:
-                        feature.LookupListIndex.append(idx)
+                    for i in feature.LookupListIndex
+                ):
+                    for idx in new_indices:
+                        if idx not in feature.LookupListIndex:
+                            feature.LookupListIndex.append(idx)
 
     # 3. Reposition glyphs
     scale_x, scale_y = 1.2, 1.2
 
-    glyf_table = font_a['glyf']
-    glyph_set = font_a.getGlyphSet()
+    glyf_table = font0['glyf']
+    glyph_set = font0.getGlyphSet()
 
     for target_glyph in glyph_set:
         glyph = glyf_table[target_glyph]
@@ -350,14 +337,14 @@ def _concat_fonts(font_a: TTFont, font_b: TTFont) -> TTFont:
             # Skip empty glyphs (like spaces)
             continue
 
-        hmtx = font_a['hmtx']
+        hmtx = font0['hmtx']
         current_width, lsb = hmtx[target_glyph]
         visual_width = glyph.xMax - glyph.xMin
         move_x = round(((current_width - visual_width)) * scale_x)
 
-        tt_pen = TTGlyphPen(glyf_table)
+        tt_pen = ttGlyphPen.TTGlyphPen(glyf_table)
         transform = Transform().translate(move_x, 0).scale(scale_x, scale_y)
-        transform_pen = TransformPen(tt_pen, transform)
+        transform_pen = transformPen.TransformPen(tt_pen, transform)
 
         glyph_set[target_glyph].draw(transform_pen)
         glyf_table[target_glyph] = tt_pen.glyph()
@@ -366,10 +353,10 @@ def _concat_fonts(font_a: TTFont, font_b: TTFont) -> TTFont:
         new_lsb = int(lsb + move_x)
         hmtx[target_glyph] = (new_width, new_lsb)
 
-    return font_a
+    return font0
 
 
-def _build_optimized_subset(
+def build_optimized_subset(
     font: TTFont,
     icons: list[str],
 ):
@@ -393,32 +380,93 @@ def _build_optimized_subset(
     return res_font
 
 
-def _build_splitted_font(
-    font: TTFont,
-    dst_path: Path,
-    icon_to_glyph: dict[str, str],
-    resolved: list[str],
+def strip_font_metadata(font: TTFont, style: str) -> None:
+    """Remove glyph names and unnecessary name records to reduce WOFF2 size.
+
+    - Switches ``post`` to format 3.0: eliminates the ~9 KB glyph-name string
+      table (unused in a web icon font) and replaces it with a 32-byte header.
+    - Rewrites the ``name`` table to four essential records (nameIDs 1, 2, 4,
+      6), deduplicates entries copied from both merged fonts, and replaces the
+      ``'temp_font.out'`` artifact left by fonext with a proper family name.
+    """
+    family = f"Material Symbols {style}"
+    ps_name = f"MaterialSymbols{style}-Regular"
+
+    post = font.get('post')
+    if post:
+        post.formatType = 3.0
+
+    name_table = font.get('name')
+    if name_table:
+        keep = {
+            1: family,
+            2: "Regular",
+            4: f"{family} Regular",
+            6: ps_name,
+        }
+        seen = set()
+        new_records = []
+        for record in name_table.names:
+            if record.nameID not in keep:
+                continue
+            key = (record.nameID, record.platformID, record.platEncID, record.langID)
+            if key in seen:
+                continue
+            seen.add(key)
+            record.string = keep[record.nameID].encode(
+                'utf-16-be' if record.isUnicode() else 'latin-1',
+                errors='replace',
+            )
+            new_records.append(record)
+        name_table.names = new_records
+
+
+def build_font(
+    style: str,
+    ms_dir: Path,
+    wishlist: list[str],
 ) -> tuple[set, int]:
+    print(f"Building {style} font…")  # noqa: T201
+    print("  Downloading font from Google…")  # noqa: T201
+    font = fetch_google_font(style, wishlist)
+
+    print("  Resolving icons glyphs…")  # noqa: T201
+    glyphs_map = resolve_icons(font, wishlist)
+    skipped = [n for n in set(wishlist) if n not in glyphs_map]
+    if skipped:
+        print("%d icons could not be resolved: %s" % (len(skipped), skipped))  # noqa: T201
+
+    print("  Detecting filled variants…")  # noqa: T201
     font_fill = vl_instancer.instantiateVariableFont(font, {'FILL': 1})
     font_outline = vl_instancer.instantiateVariableFont(font, {'FILL': 0})
 
-    icons_with_fill = _detect_fill_variants(font_outline, font_fill, icon_to_glyph, resolved)
+    icons_with_fill = detect_filled_variants(
+        font_outline, font_fill, glyphs_map)
     fill_suffix = "_f"
     icons_suffixed = [i + fill_suffix for i in icons_with_fill]
-    font_fill = _add_suffix_to_symbols(font_fill, fill_suffix)
+    font_fill = add_suffix_to_symbols(font_fill, fill_suffix)
 
-    merged = _concat_fonts(
-        _build_optimized_subset(font_fill, icons_suffixed),
-        _build_optimized_subset(font_outline, resolved),
+    print("  Optimizing font (ignore the next warnings)…")  # noqa: T201
+    merged = concat_fonts(
+        build_optimized_subset(font_outline, list(glyphs_map)),
+        build_optimized_subset(font_fill, icons_suffixed),
     )
-    merged.save(dst_path)
 
-    return icons_with_fill, dst_path.stat().st_size
+    strip_font_metadata(merged, style)
+
+    print("  Saving font…")  # noqa: T201
+    ms_dir.mkdir(parents=True, exist_ok=True)
+    output_font_path = ms_dir / f'material_symbols_{style.lower()}_subset.woff2'
+    merged.save(output_font_path)
+    write_font_face_css(ms_dir, style.lower(), output_font_path.name)
+
+    icons = {name: name in icons_with_fill for name in wishlist if name in glyphs_map}
+    return icons, output_font_path
 
 
-def _write_font_face_css(ms_dir: Path, style_lower: str, font_file: str) -> None:
+def write_font_face_css(ms_dir: Path, style_lower: str, font_file: str) -> None:
     css = (
-        f"/* Generated by `odoo/addons/web/tooling/icons/generate_icons.py` — do not edit manually. */\n"
+        "/* Generated by `odoo/addons/web/tooling/icons/generate_icons.py` — do not edit manually. */\n"
         f"@font-face {{\n"
         f"    font-family: 'material_symbols_{style_lower}';\n"
         f"    font-style: normal;\n"
@@ -428,119 +476,62 @@ def _write_font_face_css(ms_dir: Path, style_lower: str, font_file: str) -> None
         f"    src: url('/web/static/src/libs/materialsymbols/{font_file}') format('woff2');\n"
         f"}}\n"
     )
-    ms_dir.mkdir(parents=True, exist_ok=True)
     (ms_dir / f'material_symbols_{style_lower}.css').write_text(css, encoding='utf-8')
 
 
-# ---------------------------------------------------------------------------
-def main() -> None:
-    """Generate PUA-mapped Material Symbols fonts for the web_icons module.
-
-    Downloads variable subsets from Google Fonts (no local source fonts needed),
-    then processes them locally with fontTools to produce static PUA-mapped fonts
-    with the FILL axis baked in as two separate glyph ranges.
-
-    Result: ~22 kb per variant (350 icons × 2 fill states), linear scaling.
-
-    Run once after cloning and whenever the wishlist changes::
-
-        python odoo-bin --addons-path=addons generate_icons
-
-    Requires::
-
-        pip install fonttools brotli
-    """
-    parser = argparse.ArgumentParser(description="Generate Material Symbols fonts subset")
-    parser.add_argument('--wishlist', default=None, metavar='PATH')
-    parser.add_argument('--dry-run', action='store_true')
-    args = parser.parse_args()
-
-    script_path = Path(__file__).resolve()
-
-    module_path = script_path.parent.parent.parent  # .../web/tooling/icons → .../web
-    if not module_path.exists():
-        sys.exit("Could not locate the 'web' module.")
-
-    static_dir = module_path / 'static' / 'src'
-    ms_dir     = static_dir / 'libs' / 'materialsymbols'
-
-    wishlist_path = (
-        Path(args.wishlist) if args.wishlist
-        else script_path.parent / 'icons_wishlist.txt'
-    )
-    if not wishlist_path.is_file():
-        sys.exit(f"Wishlist not found: {wishlist_path}")
-
-    wishlist = sorted(load_wishlist(wishlist_path))
-
-    if args.dry_run:
-        print(f"Dry-run — {len(wishlist)} icons (sorted):")  # noqa: T201
-        for n in wishlist:
-            print(f"  {n}")  # noqa: T201
-        return
-
-    try:
-        from fontTools.ttLib import TTFont
-    except ImportError as exc:
-        raise SystemExit("fontTools is required.  pip install fonttools brotli") from exc
-
-    # ── Stage 1: Download variable WOFF2 from Google Fonts ─────────────
-    font_bytes_o = _fetch_google_font("Outlined", wishlist)
-    font_bytes_s = _fetch_google_font("Sharp",    wishlist)
-
-    # ── Stage 2a: Resolve icon names → glyph names via GSUB ────────────
-    _logger.info("Resolving GSUB (outlined)…")
-    font_o = TTFont(BytesIO(font_bytes_o), recalcBBoxes=False, recalcTimestamp=False)
-    glyph_o = _resolve_icons(font_o, wishlist)
-
-    _logger.info("Resolving GSUB (sharp)…")
-    font_s = TTFont(BytesIO(font_bytes_s), recalcBBoxes=False, recalcTimestamp=False)
-    glyph_s = _resolve_icons(font_s, wishlist)
-
-    resolved = sorted(n for n in wishlist if n in glyph_o and n in glyph_s)
-    skipped  = [n for n in wishlist if n not in resolved]
-    if skipped:
-        _logger.warning("%d icons could not be resolved: %s", len(skipped), skipped)
-
-    print(f"Resolved: {len(resolved)}/{len(wishlist)} icons")  # noqa: T201
-
-    # ── Stage 2b: Build static PUA fonts ───────────────────────────────
-    _logger.info("Building outlined font…")
-    outline_path = ms_dir / 'material_symbols_outlined_subset.woff2'
-    fill_o, s1 = _build_splitted_font(font_o, outline_path, glyph_o, resolved)
-
-    _logger.info("Building sharp font…")
-    sharp_path = ms_dir / 'material_symbols_sharp_subset.woff2'
-    _, s2 = _build_splitted_font(font_s, sharp_path, glyph_s, resolved)
-
-    icons_with_fill = fill_o
-    icons_no_fill   = set(resolved) - icons_with_fill
-
-    (module_path.parent / 'html_editor' / 'static' / 'src' / 'main' / 'media' / 'media_dialog' / 'filled_icons.js').write_text(
+def write_js_icon_list(dst_path: Path, icons: dict[str, bool]) -> None:
+    dst_path.write_text(
         "/**\n"
         " * Generated by `odoo/addons/web/tooling/icons/generate_icons.py` — do not edit\n"
         " * manually.\n"
         " * This object contains the icons wishlist with a boolean indicating whether a\n"
         " * filled variant exists for each icon.\n"
         " */\n"
-        "export default {\n    "
-        f"{',\n    '.join([f'{icon}: {'true' if icon in icons_with_fill else 'false'}' for icon in resolved])}"
-        ",\n};\n",
+        "const MS_ICONS = {\n    "
+        f"{',\n    '.join([f'{icon}: {'true' if filled else 'false'}' for icon, filled in icons.items()])}"
+        ",\n};\n\n"
+        "export default MS_ICONS;\n",
         encoding='utf-8',
     )
-    print(  # noqa: T201
-        f"  {len(icons_with_fill)} icons with fill variant, "
-        f"{len(icons_no_fill)} icons without (outlined used for both states)"
+
+
+def main() -> None:
+    """Subset and optimize Material Symbols fonts for the web module.
+
+    Downloads variable subsets from Google Fonts (no local source fonts needed),
+    instantiates FILL=0 and FILL=1 static builds, strips unused glyphs, and
+    merges them into a single WOFF2 per style variant.
+
+    Run once whenever the wishlist changes:
+
+        python3 generate_icons.py
+
+    Requires:
+
+        pip install fonttools brotli
+    """
+    script_path = Path(__file__).resolve()
+
+    module_path = script_path.parent.parent.parent  # .../web/tooling/icons → .../web
+    if not module_path.exists():
+        sys.exit("Could not locate the 'web' module.")
+
+    ms_dir = module_path / 'static' / 'src' / 'libs' / 'materialsymbols'
+
+    wishlist = load_wishlist()
+
+    icons, outline_path = build_font("Outlined", ms_dir, wishlist)
+    _, sharp_path = build_font("Sharp", ms_dir, wishlist)
+
+    write_js_icon_list(
+        module_path.parent / 'html_editor' / 'static' / 'src' / 'main' / 'media' / 'media_dialog' / 'ms_icons.js',
+        icons,
     )
 
-    # ── Stage 3: Write supporting files ────────────────────────────────
-    _write_font_face_css(ms_dir, 'outlined', outline_path.name)
-    _write_font_face_css(ms_dir, 'sharp',    sharp_path.name)
-
     print(  # noqa: T201
-        f"\n✓  Generated fonts ({len(resolved)} icons × 2 fill states)\n"
-        f"   outlined  → {outline_path}  ({s1 // 1024} kb)\n"
-        f"   sharp     → {sharp_path}  ({s2 // 1024} kb)\n"
+        f"\n✓  Generated fonts with {len(icons)} icons ({len([icon for icon, filled in icons.items() if filled])} with filled variant)\n"
+        f"   outlined  → {outline_path}  ({outline_path.stat().st_size // 1000} kb)\n"
+        f"   sharp     → {sharp_path}  ({sharp_path.stat().st_size // 1000} kb)\n",
     )
 
 

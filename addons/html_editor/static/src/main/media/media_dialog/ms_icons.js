@@ -4,7 +4,7 @@
  * This object contains the icons wishlist with a boolean indicating whether a
  * filled variant exists for each icon.
  */
-export default {
+const MS_ICONS = {
     ac_unit: false,
     accessibility: false,
     accessible: false,
@@ -73,7 +73,6 @@ export default {
     calendar_clock: true,
     calendar_today: true,
     call_merge: false,
-    camera_alt: true,
     campaign: true,
     cancel: true,
     card_giftcard: false,
@@ -436,3 +435,5 @@ export default {
     zoom_in: false,
     zoom_out: false,
 };
+
+export default MS_ICONS;
