@@ -31,10 +31,10 @@
                                 class="font-icons-icon oi m-2 fs-2 p-3 cursor-pointer text-center"
                                 t-att-data-icon="icon.dataIcon"
                                 t-att-class="{
-                                    o_we_attachment_selected: this.selectedMediaIds.includes(icon.id),
+                                    o_we_attachment_selected: this.isIconSelected(icon, filled),
                                     'oi-filled': filled,
                                 }"
-                                t-on-click="() => this.onClickIcon(category, icon, filled)"/>
+                                t-on-click="() => this.onClickIcon(icon, filled)"/>
                         </t>
                     </t>
                 </t>

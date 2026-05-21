@@ -147,13 +147,11 @@ export class MediaDialog extends Component {
             ) {
                 // Material Symbols or Odoo UI icon: identified by the data-icon attribute
                 for (const category of categories) {
-                    if (category.source === "fa") {
-                        continue;
-                    }
                     const selectedIcon = category.icons.find(
                         (icon) => icon.dataIcon === this.props.media.dataset.icon
                     );
                     if (selectedIcon) {
+                        selectedIcon.filled = this.props.media.classList.contains("oi-filled");
                         this.selectMedia(selectedIcon, TABS.ICONS.id);
                         break;
                     }

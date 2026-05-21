@@ -45,8 +45,10 @@ export class IconSelector extends Component {
         });
     }
 
-    get selectedMediaIds() {
-        return this.props.selectedMedia[this.props.id].map(({ id }) => id);
+    isIconSelected(icon, filled) {
+        return this.props.selectedMedia[this.props.id].some(
+            (media) => media.id === icon.id && media.filled === filled
+        );
     }
 
     /**
@@ -94,23 +96,21 @@ export class IconSelector extends Component {
      * @param {Object} icon
      * @returns {boolean}
      */
-    iconHasChanged(icon) {
+    iconHasChanged(icon, filled) {
         if (!this.props.media) {
             return false;
         }
-        if (icon.source === "fa") {
-            return !icon.names.some((name) => this.props.media.classList.contains(name));
-        }
         // Material Symbols and Odoo UI icons: compare data-icon and filled state
         const dataIconChanged = this.props.media.dataset.icon !== icon.dataIcon;
-        return dataIconChanged;
+        const filledChanged = this.props.media.classList.contains("oi-filled") !== filled;
+        return dataIconChanged || filledChanged;
     }
 
-    async onClickIcon(category, icon, filled) {
+    async onClickIcon(icon, filled) {
         this.props.selectMedia({
             ...icon,
-            filled: icon.hasFilledVersion && filled,
-            initialIconChanged: this.iconHasChanged(icon),
+            filled,
+            initialIconChanged: this.iconHasChanged(icon, filled),
         });
         await this.props.save();
     }
