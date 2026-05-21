@@ -1,6 +1,7 @@
 import {
     Component,
     onWillStart,
+    onWillUnmount,
     onWillUpdateProps,
     useEffect,
     useRef,
@@ -37,9 +38,11 @@ export class Image extends Component {
         alt: { type: String, optional: true },
         attrs: { type: Object, optional: true },
         svgCheck: { type: Boolean, optional: true },
+        lazyLoad: { type: Boolean, optional: true },
     };
     static defaultProps = {
         svgCheck: true,
+        lazyLoad: false,
     };
     static template = xml`
         <t t-if="state.loaded">
@@ -59,19 +62,57 @@ export class Image extends Component {
                 t-att-alt="props.alt"
                 t-att="props.attrs"/>
         </t>
+        <span t-elif="this.props.lazyLoad" t-ref="placeholder"
+            class="d-inline-block w-100 ratio-1x1"/>
         `;
 
     setup() {
         this.svgRef = useRef("svg");
+        this.placeholderRef = useRef("placeholder");
         this.svg = {};
         this.state = useState({ loaded: false });
+        this.isDestroyed = false;
 
-        onWillStart(async () => this.handleImgLoad(this.props.src));
+        onWillStart(() => {
+            if (!this.props.lazyLoad) {
+                this.handleImgLoad(this.props.src);
+            }
+        });
+
+        onWillUnmount(() => {
+            this.isDestroyed = true;
+        });
+
         onWillUpdateProps(async (nextProps) => {
             if (this.props.src !== nextProps.src) {
+                this.state.loaded = false;
                 await this.handleImgLoad(nextProps.src);
             }
         });
+
+        // IntersectionObserver for lazy loading
+        useEffect(
+            (placeholderEl) => {
+                if (!placeholderEl || !this.props.lazyLoad) {
+                    return;
+                }
+                const observer = new IntersectionObserver(
+                    (entries) => {
+                        for (const entry of entries) {
+                            if (entry.isIntersecting) {
+                                this.handleImgLoad(this.props.src);
+                                observer.disconnect();
+                            }
+                        }
+                    },
+                    { rootMargin: "500px" }
+                );
+                observer.observe(placeholderEl);
+                return () => observer.disconnect();
+            },
+            () => [this.placeholderRef.el, this.props.lazyLoad]
+        );
+
         useEffect(
             (imgLoaded) => {
                 if (imgLoaded && this.isSvg(this.props.src) && this.svg.children.length) {
@@ -98,11 +139,15 @@ export class Image extends Component {
         if (this.env.imgGroup) {
             this.env.imgGroup.addImgProm(prom);
             this.env.imgGroup.loaded.then(() => {
-                this.state.loaded = true;
+                if (!this.isDestroyed && this.props.src === src) {
+                    this.state.loaded = true;
+                }
             });
         } else {
             await prom;
-            this.state.loaded = true;
+            if (!this.isDestroyed && this.props.src === src) {
+                this.state.loaded = true;
+            }
         }
     }
 
