@@ -3,8 +3,8 @@ import { SearchMedia } from "./search_media";
 import { fonts } from "@html_editor/utils/fonts";
 import { _t } from "@web/core/l10n/translation";
 import { MS_ICONS_BY_CATEGORY, MS_CATEGORY_LABELS } from "./material_symbols_icons";
-
-import { Component } from "@odoo/owl";
+import ICONS_WISHLIST from "./filled_icons";
+import { Component, onWillStart } from "@odoo/owl";
 
 /**
  * Custom Odoo UI icons (oi font, not Material Symbols).
@@ -14,41 +14,207 @@ import { Component } from "@odoo/owl";
  */
 const OI_ICONS = {
     Brands: [
-        "threads", "kickstarter", "x", "twitter", "x-square", "twitter-square", "tiktok",
-        "bluesky", "google-play", "strava", "discord", "amazon", "angellist", "bandcamp",
-        "binoculars", "bitbucket-square", "bitbucket", "black-tie", "bomb", "buysellads",
-        "cc-amex", "github-square", "500px", "adn", "android", "apple", "behance-square",
-        "behance", "birthday-cake", "chrome", "codepen", "codiepie", "connectdevelop",
-        "contao", "creative-commons", "css3", "delicious", "deviantart", "digg", "dribbble",
-        "dropbox", "drupal", "edge", "eercast", "empire", "envira", "etsy", "expeditedssl",
-        "fa", "facebook-official", "facebook-square", "facebook", "firefox", "first-order",
-        "flickr", "fonticons", "fort-awesome", "forumbee", "foursquare", "free-code-camp",
-        "get-pocket", "gg-circle", "gg", "git-square", "git", "github-alt", "github",
-        "gitlab", "gittip", "glide-g", "glide", "google-plus-circle", "google-plus-square",
-        "google-plus", "google-wallet", "google", "grav", "hacker-news", "hand-lizard-o",
-        "hand-peace-o", "hand-scissors-o", "hand-spock-o", "houzz", "html5", "imdb",
-        "instagram", "internet-explorer", "ioxhost", "joomla", "jsfiddle", "lastfm-square",
-        "lastfm", "leanpub", "lemon-o", "linkedin-square", "linkedin", "linode", "linux",
-        "magnet", "maxcdn", "meanpath", "medium", "meetup", "mercury", "mixcloud", "modx",
-        "neuter", "odnoklassniki-square", "odnoklassniki", "opencart", "openid", "opera",
-        "optin-monster", "pagelines", "paypal", "pied-piper-alt", "pied-piper-pp",
-        "pied-piper", "pinterest-p", "pinterest-square", "pinterest", "product-hunt", "qq",
-        "quora", "ra", "ravelry", "reddit-alien", "reddit-square", "reddit", "renren",
-        "safari", "scribd", "sellsy", "shirtsinbulk", "simplybuilt", "skyatlas", "skype",
-        "slack", "slideshare", "snapchat-ghost", "snapchat-square", "snapchat", "soundcloud",
-        "spotify", "stack-exchange", "stack-overflow", "steam-square", "steam",
-        "stumbleupon-circle", "stumbleupon", "superpowers", "telegram", "tencent-weibo",
-        "themeisle", "trademark", "trello", "tripadvisor", "tumblr-square", "tumblr",
-        "twitch", "user-secret", "viacoin", "viadeo-square", "viadeo", "vimeo-square",
-        "vimeo", "vine", "vk", "wechat", "whatsapp", "wikipedia-w", "windows", "wordpress",
-        "wpbeginner", "wpexplorer", "wpforms", "xing-square", "xing", "y-combinator",
-        "yahoo", "yelp", "youtube-play", "youtube-square", "youtube", "cc-diners-club",
-        "cc-stripe", "cc-visa", "cc-jcb", "dashcube", "cc-mastercard", "cc-discover",
+        "threads",
+        "kickstarter",
+        "x",
+        "twitter",
+        "x-square",
+        "twitter-square",
+        "tiktok",
+        "bluesky",
+        "google-play",
+        "strava",
+        "discord",
+        "amazon",
+        "angellist",
+        "bandcamp",
+        "binoculars",
+        "bitbucket-square",
+        "bitbucket",
+        "black-tie",
+        "bomb",
+        "buysellads",
+        "cc-amex",
+        "github-square",
+        "500px",
+        "adn",
+        "android",
+        "apple",
+        "behance-square",
+        "behance",
+        "birthday-cake",
+        "chrome",
+        "codepen",
+        "codiepie",
+        "connectdevelop",
+        "contao",
+        "creative-commons",
+        "css3",
+        "delicious",
+        "deviantart",
+        "digg",
+        "dribbble",
+        "dropbox",
+        "drupal",
+        "edge",
+        "eercast",
+        "empire",
+        "envira",
+        "etsy",
+        "expeditedssl",
+        "fa",
+        "facebook-official",
+        "facebook-square",
+        "facebook",
+        "firefox",
+        "first-order",
+        "flickr",
+        "fonticons",
+        "fort-awesome",
+        "forumbee",
+        "foursquare",
+        "free-code-camp",
+        "get-pocket",
+        "gg-circle",
+        "gg",
+        "git-square",
+        "git",
+        "github-alt",
+        "github",
+        "gitlab",
+        "gittip",
+        "glide-g",
+        "glide",
+        "google-plus-circle",
+        "google-plus-square",
+        "google-plus",
+        "google-wallet",
+        "google",
+        "grav",
+        "hacker-news",
+        "hand-lizard-o",
+        "hand-peace-o",
+        "hand-scissors-o",
+        "hand-spock-o",
+        "houzz",
+        "html5",
+        "imdb",
+        "instagram",
+        "internet-explorer",
+        "ioxhost",
+        "joomla",
+        "jsfiddle",
+        "lastfm-square",
+        "lastfm",
+        "leanpub",
+        "lemon-o",
+        "linkedin-square",
+        "linkedin",
+        "linode",
+        "linux",
+        "magnet",
+        "maxcdn",
+        "meanpath",
+        "medium",
+        "meetup",
+        "mercury",
+        "mixcloud",
+        "modx",
+        "neuter",
+        "odnoklassniki-square",
+        "odnoklassniki",
+        "opencart",
+        "openid",
+        "opera",
+        "optin-monster",
+        "pagelines",
+        "paypal",
+        "pied-piper-alt",
+        "pied-piper-pp",
+        "pied-piper",
+        "pinterest-p",
+        "pinterest-square",
+        "pinterest",
+        "product-hunt",
+        "qq",
+        "quora",
+        "ra",
+        "ravelry",
+        "reddit-alien",
+        "reddit-square",
+        "reddit",
+        "renren",
+        "safari",
+        "scribd",
+        "sellsy",
+        "shirtsinbulk",
+        "simplybuilt",
+        "skyatlas",
+        "skype",
+        "slack",
+        "slideshare",
+        "snapchat-ghost",
+        "snapchat-square",
+        "snapchat",
+        "soundcloud",
+        "spotify",
+        "stack-exchange",
+        "stack-overflow",
+        "steam-square",
+        "steam",
+        "stumbleupon-circle",
+        "stumbleupon",
+        "superpowers",
+        "telegram",
+        "tencent-weibo",
+        "themeisle",
+        "trademark",
+        "trello",
+        "tripadvisor",
+        "tumblr-square",
+        "tumblr",
+        "twitch",
+        "user-secret",
+        "viacoin",
+        "viadeo-square",
+        "viadeo",
+        "vimeo-square",
+        "vimeo",
+        "vine",
+        "vk",
+        "wechat",
+        "whatsapp",
+        "wikipedia-w",
+        "windows",
+        "wordpress",
+        "wpbeginner",
+        "wpexplorer",
+        "wpforms",
+        "xing-square",
+        "xing",
+        "y-combinator",
+        "yahoo",
+        "yelp",
+        "youtube-play",
+        "youtube-square",
+        "youtube",
+        "cc-diners-club",
+        "cc-stripe",
+        "cc-visa",
+        "cc-jcb",
+        "dashcube",
+        "cc-mastercard",
+        "cc-discover",
     ],
     Views: ["view-pivot", "view-cohort", "studio"],
     Misc: [
-        "odoo", "mars-double", "mars-stroke-h", "mars-stroke-v", "mars-stroke",
-        "venus-double", "venus-mars",
+        "odoo",
+        "mars-double",
+        "mars-stroke-h",
+        "mars-stroke-v",
+        "mars-stroke",
+        "venus-double",
+        "venus-mars",
     ],
 };
 
@@ -65,12 +231,30 @@ export class IconSelector extends Component {
 
     setup() {
         // Pre-populate filled state when editing an existing filled icon
-        const filled = this.props.media?.classList.contains("oi-filled") ?? false;
         this.state = useState({
+            // `wishlistCategories` holds the MS-filtered set once the wishlist
+            // has been fetched; every other source (OI, FA) is kept as-is.
+            wishlistCategories: this.props.categories,
             categories: this.props.categories,
             needle: "",
             selectedCategory: "",
-            filled,
+        });
+
+        onWillStart(async () => {
+            this.state.wishlistCategories = this.props.categories
+                .map((category) => {
+                    if (category.source !== "ms") {
+                        return category;
+                    }
+                    const icons = category.icons.filter((icon) => icon.name in ICONS_WISHLIST);
+                    icons.forEach((icon) => {
+                        icon.hasFilledVersion = ICONS_WISHLIST[icon.name];
+                    });
+                    return { ...category, icons };
+                })
+                .filter((category) => category.icons.length > 0);
+            // Re-apply current text/category filters against the narrowed set
+            this.applyFilters();
         });
     }
 
@@ -87,7 +271,7 @@ export class IconSelector extends Component {
         const lower = this.state.needle.toLowerCase();
         const catId = this.state.selectedCategory;
 
-        this.state.categories = this.props.categories
+        this.state.categories = this.state.wishlistCategories
             .filter((category) => !catId || category.id === catId)
             .map((category) => {
                 if (!lower) {
@@ -100,9 +284,7 @@ export class IconSelector extends Component {
                 // Partial match: filter icons individually by name and tags
                 return {
                     ...category,
-                    icons: category.icons.filter((icon) =>
-                        icon.searchTerms.includes(lower)
-                    ),
+                    icons: category.icons.filter((icon) => icon.searchTerms.includes(lower)),
                 };
             });
     }
@@ -134,15 +316,13 @@ export class IconSelector extends Component {
         }
         // Material Symbols and Odoo UI icons: compare data-icon and filled state
         const dataIconChanged = this.props.media.dataset.icon !== icon.dataIcon;
-        const filledChanged =
-            this.props.media.classList.contains("oi-filled") !== this.state.filled;
-        return dataIconChanged || filledChanged;
+        return dataIconChanged;
     }
 
-    async onClickIcon(category, icon) {
+    async onClickIcon(category, icon, filled) {
         this.props.selectMedia({
             ...icon,
-            filled: this.state.filled,
+            filled: icon.hasFilledVersion && filled,
             initialIconChanged: this.iconHasChanged(icon),
         });
         await this.props.save();
