@@ -6,7 +6,13 @@
             <div class="popover-body">
                 <t t-foreach="this.currencies" t-as="currency" t-key="currency.id">
                     <div>
+<<<<<<< 54294f5f86d2b4b8233e8caccdf67a1db1f19179
                         <t t-out="this.formatedValue(currency.value, currency.id)"/> at <t t-out="this.formatedValue(currency.rate, this.defaultCurrency)"/> on <t t-out="currency.date"/>
+||||||| c3f5f5e59a06b1b730027a537119abd47e9d673a
+                        <t t-out="formatedValue(currency.value, currency.id)"/> at <t t-out="formatedValue(currency.rate, defaultCurrency)"/> on <t t-out="currency.date"/>
+=======
+                        <t t-out="formatedValue(currency.value, currency.id)"/> at <t t-out="formatedValue(currency.rate, defaultCurrency)"/><t t-if="currency.date"> on <t t-out="currency.date"/></t>
+>>>>>>> 1e4689202f63b57dbcef4c9b84239a2f6ad5a1a4
                     </div>
                 </t>
                 <div t-if="this.props.currencyIds.includes(false)">
