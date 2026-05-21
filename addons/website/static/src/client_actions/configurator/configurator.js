@@ -28,13 +28,7 @@ import { Component, markup, onMounted, onWillStart, onWillUnmount } from "@odoo/
 import { standardActionServiceProps } from "@web/webclient/actions/action_service";
 import { fuzzyLevenshteinLookup } from "@web/core/utils/search";
 import { isBrowserSafari } from "@web/core/browser/feature_detection";
-import {
-    CUSTOM_BG_COLOR_ATTRS,
-    getCSSPalettes,
-    getPaletteFontCombos,
-    PALETTE_FONT_COMBOS,
-    PALETTE_NAMES,
-} from "@website/utils/theme_presets";
+import { CUSTOM_BG_COLOR_ATTRS, getCSSPalettes, PALETTE_NAMES } from "@website/utils/theme_presets";
 
 export const ROUTES = {
     descriptionScreen: 2,
@@ -58,26 +52,6 @@ export const WEBSITE_PURPOSES = {
     4: { id: 4, label: _t("inform customers"), name: "inform_customers" },
     5: { id: 5, label: _t("schedule appointments"), name: "schedule_appointments" },
 };
-
-const GOOGLE_FONTS_URL =
-    "https://fonts.googleapis.com/css?family=" +
-    "Roboto:400,700|Inter:400,700|Inter+Tight:400,700|Raleway:400,700|" +
-    "Playfair+Display:400,700|Noto+Serif:400,700|Arvo:400,700|" +
-    "Dancing+Script:400,700|Caveat:400,700|Pacifico:400|Lobster:400|Fredoka+One:400|" +
-    "Baloo+2:400,700|Oswald:400,700|Anton:400|Bebas+Neue:400|Open+Sans:400,700|Source+Sans+Pro:400,700" +
-    "&display=swap";
-
-let _googleFontsLoaded = false;
-function loadGoogleFonts() {
-    if (_googleFontsLoaded) {
-        return;
-    }
-    _googleFontsLoaded = true;
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = GOOGLE_FONTS_URL;
-    document.head.appendChild(link);
-}
 
 const MAX_NBR_DISPLAY_MAIN_THEMES = 6;
 const DESKTOP_PREVIEW_WIDTH = 1440;
@@ -413,6 +387,7 @@ export class PaletteSelectionScreen extends Component {
         this.logoInputRef = useRef("logoSelectionInput");
         this.notification = useService("notification");
         this.orm = useService("orm");
+        this.hoverState = useState({ palette: null });
         this.isDestroyed = false;
 
         onWillUnmount(() => {
@@ -420,7 +395,6 @@ export class PaletteSelectionScreen extends Component {
         });
 
         onMounted(async () => {
-            loadGoogleFonts();
             if (this.state.logo) {
                 this.updatePalettes();
             }
@@ -438,17 +412,26 @@ export class PaletteSelectionScreen extends Component {
         const industry = selectedIndustry?.label || "general";
         const type = WEBSITE_TYPES[selectedType]?.name || "business";
         const positioning = selectedPositioning || formerSelectedPositioning || "";
+        const palettes = Object.values(this.state.palettes);
         const catalog = {};
-        PALETTE_FONT_COMBOS.forEach((c, idx) => {
-            catalog[idx] = `${c.label} font (${c.headingsFont}), palette ${c.palette}${
-                c.dark ? " (dark)" : ""
-            }`;
+        palettes.forEach((palette, idx) => {
+            catalog[idx] = {
+                palette: palette.name,
+                colors: {
+                    color1: palette.color1,
+                    color2: palette.color2,
+                    color3: palette.color3,
+                    color4: palette.color4,
+                    color5: palette.color5,
+                },
+            };
         });
-        const prompt = `For a ${industry} ${type} business with a ${positioning} positioning, recommend a style from this catalog:\n${JSON.stringify(
-            catalog
-        )}\n\nReturn ONLY a JSON object with:
+        const prompt = `For a ${industry} ${type} business with a ${positioning} positioning, recommend a color palette from this catalog:
+${JSON.stringify(catalog, null, 2)}
+
+Return ONLY a JSON object with:
 - "id": the numeric ID from the catalog
-- "reason": a short sentence mentioning the business context, like: "For a family restaurant with a cozy positioning, I'd recommend a playful font and warm colors to feel welcoming."`;
+- "reason": a short sentence mentioning the business context, like: "For a family restaurant with a cozy positioning, I'd recommend warm colors to feel welcoming."`;
         this.state.styleRecommendationLoading = true;
         this.state.styleRecommendation = undefined;
         try {
@@ -462,15 +445,14 @@ export class PaletteSelectionScreen extends Component {
             const match = response?.match(/\{[\s\S]*\}/);
             const parsed = match && JSON.parse(match[0]);
             if (parsed) {
-                const combo = PALETTE_FONT_COMBOS[parsed.id];
+                const palette = palettes[parsed.id];
                 if (parsed.reason) {
                     this.state.styleRecommendation = parsed.reason;
                 }
                 this.state.styleRecommendationLoading = false;
-                if (combo) {
-                    this.state.aiRecommendedPalette = combo.palette;
-                    this.state.aiRecommendedHeadingsFont = combo.headingsFont;
-                    this.state.selectPalette(combo.palette, combo.headingsFont, combo.bodyFont);
+                if (palette) {
+                    this.state.aiRecommendedPalette = palette.name;
+                    this.state.selectPalette(palette.name);
                 }
                 return;
             }
@@ -492,72 +474,27 @@ export class PaletteSelectionScreen extends Component {
         }
     }
 
-    get recommendedFontCombos() {
-        const colors = this.state.recommendedPalette;
-        if (!colors) {
-            return [];
-        }
-        const FONT_CLASSES = [
-            {
-                headingsFont: "Roboto",
-                bodyFont: "Inter",
-                label: "Modern",
-                description: "Clean & Efficient",
-            },
-            {
-                headingsFont: "Playfair Display",
-                bodyFont: "Source Sans Pro",
-                label: "Classic",
-                description: "Timeless & Refined",
-            },
-            {
-                headingsFont: "Dancing Script",
-                bodyFont: "Open Sans",
-                label: "Creative",
-                description: "Warm & Personal",
-            },
-            {
-                headingsFont: "Lobster",
-                bodyFont: "Roboto",
-                label: "Playful",
-                description: "Fun & Friendly",
-            },
-            {
-                headingsFont: "Oswald",
-                bodyFont: "Inter",
-                label: "Bold",
-                description: "Strong & Striking",
-            },
-        ];
-        return FONT_CLASSES.map((font) => ({
-            ...font,
-            palette: "recommendedPalette",
-            colors,
-            bgColor: colors.color3,
-            textColor: colors.color5,
-        }));
+    get previewPalette() {
+        return (
+            this.hoverState.palette ||
+            this.state.selectedPalette ||
+            this.state.recommendedPalette ||
+            Object.values(this.state.palettes || {})[0] || {
+                color1: "#6EA8FE",
+                color2: "#474973",
+                color3: "#F0F2F5",
+                color4: "#FFFFFF",
+                color5: "#404264",
+            }
+        );
     }
 
-    get paletteFontCombos() {
-        return getPaletteFontCombos(this.state.palettes);
-    }
-
-    onPaletteCardHover(ev) {
-        const paletteSelectionScreenEl = ev.currentTarget.closest(".o_palette_selection_screen");
-        if (ev.type === "mouseenter") {
-            paletteSelectionScreenEl.style.backgroundColor = ev.currentTarget.dataset.bgColor;
-            paletteSelectionScreenEl.style.setProperty(
-                "--o-palette-selection-text-color",
-                ev.currentTarget.dataset.textColor
-            );
-        } else {
-            paletteSelectionScreenEl.style.backgroundColor = "";
-            paletteSelectionScreenEl.style.removeProperty("--o-palette-selection-text-color");
-        }
+    onPaletteCardHover(palette = null) {
+        this.hoverState.palette = palette;
     }
 
     uploadLogo() {
-        this.logoInputRef.el.click();
+        this.logoInputRef.el?.click();
     }
 
     /**
@@ -568,7 +505,9 @@ export class PaletteSelectionScreen extends Component {
     async removeLogo(ev) {
         ev.stopPropagation();
         // Permit to trigger onChange even with the same file.
-        this.logoInputRef.el.value = "";
+        if (this.logoInputRef.el) {
+            this.logoInputRef.el.value = "";
+        }
         if (this.state.logoAttachmentId) {
             await this._removeAttachments([this.state.logoAttachmentId]);
         }
@@ -579,6 +518,9 @@ export class PaletteSelectionScreen extends Component {
 
     async changeLogo() {
         const logoSelectInput = this.logoInputRef.el;
+        if (!logoSelectInput) {
+            return;
+        }
         if (logoSelectInput.files.length === 1) {
             const previousLogoAttachmentId = this.state.logoAttachmentId;
             const file = logoSelectInput.files[0];
@@ -630,8 +572,8 @@ export class PaletteSelectionScreen extends Component {
         this.state.setRecommendedPalette(color1, color2);
     }
 
-    selectPalette(paletteName, headingsFont, bodyFont) {
-        this.state.selectPalette(paletteName, headingsFont, bodyFont);
+    selectPalette(paletteName) {
+        this.state.selectPalette(paletteName);
         if (!this.state.themes.length) {
             getRecommendedThemes(this.orm, this.state).then((themes) => {
                 if (themes.length) {
@@ -759,8 +701,6 @@ export class ApplyConfiguratorScreen extends Component {
             industry_id: this.state.selectedIndustry.id,
             industry_name: this.state.selectedIndustry.label.toLowerCase(),
             selected_palette: selectedPalette,
-            selected_font: this.state.selectedFont,
-            selected_headings_font: this.state.selectedHeadingsFont,
             theme_name: themeName,
             website_purpose:
                 this.state.selectedPositioning || this.state.formerSelectedPositioning || "general",
@@ -960,7 +900,6 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
             this.extraThemeSVGPreviews.push(useRef(`ExtraThemePreview${i}`));
         }
         onMounted(async () => {
-            loadGoogleFonts();
             if (!this.state.themes.length) {
                 const themes = await getRecommendedThemes(this.orm, this.state);
                 if (!themes.length) {
@@ -1020,17 +959,12 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
         }
         const proms = [];
         this.uiService.block({ delay: 700 });
-        const headingsFont = this.state.selectedHeadingsFont || "Inter Tight";
-        const bodyFont = this.state.selectedFont || "Inter";
         themesWithSvg.forEach(({ theme, previewEl }) => {
             const svgEl = new DOMParser().parseFromString(
                 theme.svg,
                 "image/svg+xml"
             ).documentElement;
             svgEl.classList.add("o_configurator_theme_preview_svg");
-            const styleEl = document.createElementNS("http://www.w3.org/2000/svg", "style");
-            styleEl.textContent = `@import url('${GOOGLE_FONTS_URL}'); .o_configurator_theme_preview_svg text, .o_configurator_theme_preview_svg tspan, .o_configurator_theme_preview_svg foreignObject, .o_configurator_theme_preview_svg foreignObject * { font-family: '${headingsFont}', '${bodyFont}', sans-serif !important; }`;
-            svgEl.insertBefore(styleEl, svgEl.firstChild);
             for (const imgEl of svgEl.querySelectorAll("image")) {
                 proms.push(
                     new Promise((resolve, reject) => {
@@ -1072,11 +1006,6 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
         previewUrl.searchParams.set("preview_url", theme.preview_url);
         previewUrl.searchParams.set("theme_name", theme.name);
         previewUrl.searchParams.set("industry_id", this.state.selectedIndustry?.id || -1);
-        previewUrl.searchParams.set("selected_font", this.state.selectedFont || "Inter");
-        previewUrl.searchParams.set(
-            "selected_headings_font",
-            this.state.selectedHeadingsFont || "Inter Tight"
-        );
         for (const colorName of ["color1", "color2", "color3", "color4", "color5"]) {
             previewUrl.searchParams.set(colorName, palette[colorName] || "");
         }
@@ -1151,10 +1080,6 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
     onPreviewIframeLoad(ev) {
         const iframe = ev.currentTarget;
         this.scalePreviewIframe(iframe);
-        const fontsReady = iframe.contentDocument?.fonts?.ready;
-        if (fontsReady) {
-            fontsReady.then(() => this.scalePreviewIframe(iframe)).catch(() => {});
-        }
     }
 
     async chooseTheme(themeName) {
@@ -1280,15 +1205,13 @@ export class Store {
         this.selectedPositioning = positioning;
     }
 
-    selectPalette(paletteName, headingsFont, bodyFont) {
+    selectPalette(paletteName) {
         const prevPalette = this.selectedPalette;
         if (paletteName === "recommendedPalette") {
             this.selectedPalette = this.recommendedPalette;
         } else {
             this.selectedPalette = this.palettes[paletteName];
         }
-        this.selectedHeadingsFont = headingsFont || "Inter Tight";
-        this.selectedFont = bodyFont || "Inter";
         if (this.selectedPalette !== prevPalette) {
             this.themes = [];
             this.extraThemes = [];
@@ -1322,10 +1245,6 @@ export class Store {
             this.recommendedPalette = undefined;
         }
         this.selectedPalette = this.recommendedPalette;
-        if (this.recommendedPalette) {
-            this.selectedHeadingsFont = "Roboto";
-            this.selectedFont = "Inter";
-        }
     }
 
     updateRecommendedThemes(themes) {
@@ -1468,11 +1387,12 @@ export class Configurator extends Component {
 
         const localState = JSON.parse(sessionStorage.getItem(this.storageItemName));
         if (localState) {
+            const storedState = localState;
             let themes = [];
-            if (localState.selectedIndustry && localState.selectedPalette) {
-                themes = await getRecommendedThemes(this.orm, localState);
+            if (storedState.selectedIndustry && storedState.selectedPalette) {
+                themes = await getRecommendedThemes(this.orm, storedState);
             }
-            return Object.assign(r, { ...localState, palettes, themes });
+            return Object.assign(r, { ...storedState, palettes, themes });
         }
 
         const features = {};
@@ -1504,13 +1424,10 @@ export class Configurator extends Component {
             formerSelectedPositioning: undefined,
             selectedIndustry: undefined,
             selectedPalette: undefined,
-            selectedFont: undefined,
-            selectedHeadingsFont: undefined,
             recommendedPalette: undefined,
             styleRecommendationLoading: false,
             styleRecommendation: undefined,
             aiRecommendedPalette: undefined,
-            aiRecommendedHeadingsFont: undefined,
             defaultColors: defaultColors,
             palettes: palettes,
             features: features,
@@ -1527,8 +1444,6 @@ export class Configurator extends Component {
             logoAttachmentId: state.logoAttachmentId,
             selectedIndustry: state.selectedIndustry,
             selectedPalette: state.selectedPalette,
-            selectedFont: state.selectedFont,
-            selectedHeadingsFont: state.selectedHeadingsFont,
             selectedPurpose: state.selectedPurpose,
             formerSelectedPurpose: state.formerSelectedPurpose,
             positionings: state.positionings,

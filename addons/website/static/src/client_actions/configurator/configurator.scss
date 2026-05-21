@@ -244,11 +244,30 @@
             .palette_card {
                 cursor: pointer;
                 box-shadow: 0 0 0 1px map-get($grays, '200');
+                transition:
+                    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                    box-shadow 0.22s ease,
+                    border-color 0.22s ease,
+                    background-color 0.35s ease;
+                will-change: transform;
+
+                > div > div {
+                    transition: background-color 0.35s ease;
+                }
 
                 &:hover, &:focus-visible, &.selected {
                     box-shadow: 0 0 0 1px #FFF, 0 0 0 3px map-get($theme-colors, "primary");
                     transform: translateY(-1px);
-                    transition: transform 0.22s cubic-bezier(0.22,1,0.36,1);
+                }
+            }
+
+            .o_palette_live_preview {
+                display: block;
+                width: 70%;
+                height: auto;
+
+                rect {
+                    transition: fill 0.35s cubic-bezier(0.22, 1, 0.36, 1);
                 }
             }
         }
