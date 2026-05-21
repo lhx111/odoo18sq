@@ -401,25 +401,42 @@ class ProductProduct(models.Model):
             dest_loc_domain_out = Domain('location_dest_id', 'not in', locations.ids)
             dest_loc_domain_done = dest_loc_domain
         elif locations:
-            paths_query = models.Query(locations)
-            paths_query.add_where(SQL(
-                """EXISTS (
-                    SELECT 1
-                      FROM stock_location parent
-                     WHERE parent.id IN %s
-                       AND %s LIKE parent.parent_path || '%%'
-                )""",
-                tuple(locations.ids),
-                paths_query.table.parent_path,
-            ))
-            loc_domain = Domain('location_id', 'in', paths_query)
+            descendants_query = SQL(
+                    """
+                    (
+                        WITH RECURSIVE descendants AS (
+                            SELECT id
+                            FROM stock_location
+                            WHERE id IN %s
+
+                            UNION
+
+                            SELECT sl.id
+                            FROM stock_location sl
+                            JOIN descendants d
+                                ON sl.location_id = d.id
+                        )
+                        SELECT id FROM descendants
+                    )
+                    """,
+                    tuple(locations.ids),
+            )
+            loc_domain = Domain('location_id', 'in', descendants_query)
             # The condition should be split for done and not-done moves as the final_dest_id only make sense
             # for the part of the move chain that is not done yet.
-            dest_loc_domain_done = Domain('location_dest_id', 'in', paths_query)
+            dest_loc_domain_done = Domain('location_dest_id', 'in', descendants_query)
             dest_loc_domain_in_progress = Domain([
                 '|',
+<<<<<<< 963c78f377642621ad6dd9284f4a92c5c9221be5
                     '&', ('forecasted_location_id', '!=', False), ('forecasted_location_id', 'in', paths_query),
                     '&', ('forecasted_location_id', '=', False), ('location_dest_id', 'in', paths_query),
+||||||| 795fc4706ad9d6fa7389996800e642ebbaaf395d
+                    '&', ('location_final_id', '!=', False), ('location_final_id', 'in', paths_query),
+                    '&', ('location_final_id', '=', False), ('location_dest_id', 'in', paths_query),
+=======
+                    '&', ('location_final_id', '!=', False), ('location_final_id', 'in', descendants_query),
+                    '&', ('location_final_id', '=', False), ('location_dest_id', 'in', descendants_query),
+>>>>>>> b4fa88ea0a56083a1ec397917e8330113234aa56
             ])
             dest_loc_domain = Domain([
                 '|',
