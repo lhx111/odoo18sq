@@ -31,10 +31,10 @@ import { isBrowserSafari } from "@web/core/browser/feature_detection";
 import { CUSTOM_BG_COLOR_ATTRS, getCSSPalettes, PALETTE_NAMES } from "@website/utils/theme_presets";
 
 export const ROUTES = {
-    descriptionScreen: 2,
-    paletteSelectionScreen: 3,
+    descriptionScreen: 1,
+    paletteSelectionScreen: 2,
+    themeSelectionScreen: 3,
     featuresSelectionScreen: 4,
-    themeSelectionScreen: 5,
 };
 
 export const WEBSITE_TYPES = {
