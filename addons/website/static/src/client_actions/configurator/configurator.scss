@@ -10,10 +10,6 @@
             to {opacity: 1}
         }
 
-        @keyframes theme_screenshot_scroll {
-            to { transform: translate3d(0, -100%, 0)}
-        }
-
         @keyframes theme_iframe_preview_scroll {
             to { top: calc(-1 * var(--o-configurator-iframe-scroll-distance, 0px)); }
         }
@@ -340,7 +336,6 @@
             }
 
             .theme_preview,
-            .theme_svg_container svg,
             .o_configurator_theme_preview_iframe {
                 transform: translate3d(0, 0, 0);
                 will-change: transform;
@@ -377,14 +372,6 @@
                 pointer-events: none;
             }
 
-            .theme_svg_container svg {
-                display: block;
-                width: 100%;
-                height: auto;
-                min-height: 100%;
-                background: #fff;
-            }
-
             .o_configurator_theme_preview_iframe {
                 position: absolute;
                 top: 0;
@@ -404,10 +391,6 @@
                 .theme_preview_tip {
                     opacity: 1;
                     transform: translate3d(-50%, 0, 0);
-                }
-
-                .theme_svg_container svg {
-                    animation: theme_screenshot_scroll 8s cubic-bezier(0.455, 0.03, 0.515, 0.955) 0.1s infinite alternate;
                 }
 
                 .o_configurator_theme_preview_iframe {

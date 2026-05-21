@@ -870,19 +870,6 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
         env.store["extraThemesLoaded"] = false;
         env.store["extraThemes"] = [];
         this.state = useState(env.store);
-        this.themeSVGPreviews = [
-            useRef("ThemePreview1"),
-            useRef("ThemePreview2"),
-            useRef("ThemePreview3"),
-            useRef("ThemePreview4"),
-            useRef("ThemePreview5"),
-            useRef("ThemePreview6"),
-        ];
-        this.extraThemesButtonRef = useRef("extraThemesButton");
-        this.extraThemeSVGPreviews = [];
-        for (let i = 0; i < this.maxNbrDisplayExtraThemes; i++) {
-            this.extraThemeSVGPreviews.push(useRef(`ExtraThemePreview${i}`));
-        }
         onMounted(async () => {
             if (!this.state.themes.length) {
                 const themes = await getRecommendedThemes(this.orm, this.state);
@@ -894,17 +881,6 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
             }
             this.scalePreviewIframes();
         });
-
-        useLayoutEffect(
-            () => this.blockUiDuringImageLoading(this.state.themes, this.themeSVGPreviews),
-            () => [this.state.themes]
-        );
-
-        useLayoutEffect(
-            () =>
-                this.blockUiDuringImageLoading(this.state.extraThemes, this.extraThemeSVGPreviews),
-            () => [this.state.extraThemes]
-        );
 
         useExternalListener(window, "resize", () => this.scalePreviewIframes());
     }
@@ -920,60 +896,6 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
             !this.state.extraThemesLoaded &&
             this.state.themes.length === MAX_NBR_DISPLAY_MAIN_THEMES
         );
-    }
-
-    /**
-     * Transforms text svgs into svg elements and adds a loading effect that
-     * blocks the UI during the loading of the images inside those svg elements.
-     *
-     * @param {Array<Object>} themes - The text svgs.
-     * @param {Array} themeSVGPreviews - A reference to the svg elements.
-     */
-    blockUiDuringImageLoading(themes, themeSVGPreviews) {
-        const themesWithSvg = themes
-            .map((theme, idx) => ({
-                theme,
-                previewEl: themeSVGPreviews[idx]?.el,
-            }))
-            .filter(
-                ({ theme, previewEl }) => theme.svg && previewEl && !previewEl.firstElementChild
-            );
-        if (!themesWithSvg.length) {
-            return;
-        }
-        const proms = [];
-        this.uiService.block({ delay: 700 });
-        themesWithSvg.forEach(({ theme, previewEl }) => {
-            const svgEl = new DOMParser().parseFromString(
-                theme.svg,
-                "image/svg+xml"
-            ).documentElement;
-            svgEl.classList.add("o_configurator_theme_preview_svg");
-            for (const imgEl of svgEl.querySelectorAll("image")) {
-                proms.push(
-                    new Promise((resolve, reject) => {
-                        imgEl.addEventListener(
-                            "load",
-                            () => {
-                                resolve(imgEl);
-                            },
-                            { once: true }
-                        );
-                        imgEl.addEventListener(
-                            "error",
-                            () => {
-                                reject(imgEl);
-                            },
-                            { once: true }
-                        );
-                    })
-                );
-            }
-            previewEl.appendChild(svgEl);
-        });
-        Promise.allSettled(proms).then(() => {
-            this.uiService.unblock();
-        });
     }
 
     scalePreviewIframes() {

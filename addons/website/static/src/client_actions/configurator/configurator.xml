@@ -275,15 +275,9 @@
                             <div class="o_theme_selection_col">
                                 <div class="theme_preview border rounded position-relative w-100 o_configurator_show_fast">
                                     <h6 class="theme_preview_tip text-center text-muted">Click to select</h6>
-                                    <t t-if="theme.preview_url">
-                                        <div class="theme_svg_container rounded overflow-hidden" dir="ltr">
-                                            <iframe class="o_configurator_theme_preview_iframe" t-att-src="this.getThemePreviewUrl(theme)" t-on-load="this.onPreviewIframeLoad" title="Theme preview" loading="lazy" scrolling="no" tabindex="-1"/>
-                                        </div>
-                                    </t>
-                                    <t t-else="">
-                                        <!-- Force LTR to prevent SVG issues in RTL languages -->
-                                        <div class="theme_svg_container rounded overflow-hidden" t-custom-ref="ThemePreview{{theme_index + 1}}" dir="ltr"/>
-                                    </t>
+                                    <div class="theme_svg_container rounded overflow-hidden" dir="ltr">
+                                        <iframe class="o_configurator_theme_preview_iframe" t-att-src="this.getThemePreviewUrl(theme)" t-on-load="this.onPreviewIframeLoad" title="Theme preview" loading="lazy" scrolling="no" tabindex="-1"/>
+                                    </div>
                                     <button class="o_btn_reset button_area" t-on-click="() => this.chooseTheme(theme.name)"/>
                                 </div>
                             </div>
@@ -304,15 +298,9 @@
                                     <t t-if="extraThemeName">
                                         <div class="theme_preview border rounded position-relative w-100 small o_configurator_show_fast">
                                             <h6 class="theme_preview_tip text-center text-muted">Click to select</h6>
-                                            <t t-if="extraTheme.preview_url">
-                                                <div class="theme_svg_container rounded overflow-hidden" dir="ltr">
-                                                    <iframe class="o_configurator_theme_preview_iframe" t-att-src="this.getThemePreviewUrl(extraTheme)" t-on-load="this.onPreviewIframeLoad" title="Theme preview" loading="lazy" scrolling="no" tabindex="-1"/>
-                                                </div>
-                                            </t>
-                                            <t t-else="">
-                                                <!-- Force LTR to prevent SVG issues in RTL languages -->
-                                                <div class="theme_svg_container rounded overflow-hidden" t-custom-ref="ExtraThemePreview{{extraThemeId}}" dir="ltr"/>
-                                            </t>
+                                            <div class="theme_svg_container rounded overflow-hidden" dir="ltr">
+                                                <iframe class="o_configurator_theme_preview_iframe" t-att-src="this.getThemePreviewUrl(extraTheme)" t-on-load="this.onPreviewIframeLoad" title="Theme preview" loading="lazy" scrolling="no" tabindex="-1"/>
+                                            </div>
                                             <button class="o_btn_reset button_area" t-on-click="() => this.chooseTheme(extraThemeName)"/>
                                         </div>
                                     </t>

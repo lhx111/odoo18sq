@@ -738,20 +738,23 @@ class Website(models.CachedModel):
             if theme['name'] not in {t['name'] for t in themes_suggested}:
                 themes_suggested.append(theme)
 
-        process_svg = self.env['website.configurator.feature']._process_svg
-        for theme in themes_suggested[:result_nbr_max]:
+        themes_with_previews = []
+        for theme in themes_suggested:
             manifest = get_manifest(theme['name']) or {}
-            image_urls = theme.pop('image_urls', {})
+            theme.pop('image_urls', None)
             preview_path = f"{theme['name']}/static/description/preview.html"
+            preview_url = None
             try:
                 with file_open(preview_path):
-                    theme['preview_url'] = f'/{preview_path}'
+                    preview_url = f'/{preview_path}'
             except FileNotFoundError:
-                if manifest.get('url'):
-                    theme['preview_url'] = manifest['url']
-                else:
-                    theme['svg'] = process_svg(theme['name'], palette, image_urls)
-        return themes_suggested[:result_nbr_max]
+                preview_url = manifest.get('url')
+            if preview_url:
+                theme['preview_url'] = preview_url
+                themes_with_previews.append(theme)
+            if len(themes_with_previews) >= result_nbr_max:
+                break
+        return themes_with_previews
 
     def _ai_recommend_themes(self, theme_catalog, industry_name, website_type, positioning, count):
         """Use OLG to pick the best themes for a given business context."""
