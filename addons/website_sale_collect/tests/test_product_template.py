@@ -24,8 +24,13 @@ class TestProductTemplate(ClickAndCollectCommon):
         excluded_tag = self.env["product.tag"].create({"name": "Multiple Products"})
         self.in_store_dm.excluded_tag_ids = [Command.set(excluded_tag.ids)]
         self.storable_product.all_product_tag_ids = [Command.set(excluded_tag.ids)]
-        with self.mock_request(sale_order_id=self.cart.id):
+        with self.mock_request(sale_order_id=self.cart.id) as request:
             combination_info = self.env["product.template"]._get_additional_combination_info(
-                self.storable_product, quantity=3, uom=self.uom_unit, website=self.website
+                self.storable_product,
+                quantity=3,
+                uom=self.uom_unit,
+                website=self.website,
+                pricelist=request.pricelist,
+                fiscal_position=request.fiscal_position,
             )
         self.assertFalse(combination_info.get("in_store_stock_data"))

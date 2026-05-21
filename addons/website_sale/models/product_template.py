@@ -685,8 +685,15 @@ class ProductTemplate(models.Model):
         return next(self._get_possible_combinations(), False) is not False
 
     def _get_combination_info(
-        self, combination=False, product_id=False, add_qty=1.0, uom_id=False,
-        only_template=False, pricelist=None, fiscal_position=None, website=None,
+        self,
+        combination=False,
+        product_id=False,
+        add_qty=1.0,
+        uom_id=False,
+        only_template=False,
+        pricelist=None,
+        fiscal_position=None,
+        website=None,
     ):
         """Return info about a given combination.
 
@@ -776,8 +783,8 @@ class ProductTemplate(models.Model):
                 quantity=add_qty or 1.0,
                 uom=uom,
                 website=website,
-                pricelist=pricelist,
-                fiscal_position=fiscal_position,
+                pricelist=pricelist or request.pricelist,
+                fiscal_position=fiscal_position or request.fiscal_position,
             ),
         }
 
@@ -798,7 +805,9 @@ class ProductTemplate(models.Model):
 
         return combination_info
 
-    def _get_additional_combination_info(self, product_or_template, quantity, uom, website, pricelist=None, fiscal_position=None):
+    def _get_additional_combination_info(
+        self, product_or_template, quantity, uom, website, pricelist, fiscal_position
+    ):
         """Compute additional combination info, based on given parameters.
 
         :param product_or_template: `product.product` or `product.template` record
@@ -810,8 +819,6 @@ class ProductTemplate(models.Model):
         :returns: additional product/template information
         :rtype: dict
         """
-        if pricelist is None:
-            pricelist = request.pricelist
         pricelist = pricelist.with_context(self.env.context)
         currency = website.currency_id.with_context(self.env.context)
 
@@ -854,8 +861,6 @@ class ProductTemplate(models.Model):
         product_taxes = product_or_template.sudo().taxes_id._filter_taxes_by_company()
         taxes = self.env["account.tax"]
         if product_taxes:
-            if fiscal_position is None:
-                fiscal_position = request.fiscal_position
             taxes = fiscal_position.map_tax(product_taxes)
             # We do not apply taxes on the compare_list_price value because it's meant to be
             # a strict value displayed as is.
