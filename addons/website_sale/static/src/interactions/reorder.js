@@ -36,7 +36,7 @@ export class SaleOrderPortalReorder extends Interaction {
             // since `website_sale_cart_quantity` updates only via the cart service.
             browser.sessionStorage.setItem('website_sale_cart_quantity', values.cart_quantity);
 
-            this._trackProducts(values.tracking_info);
+            this._trackProducts(values);
             redirect('/shop/cart');
         } catch (error) {
             console.error("Error during reordering:", error);
@@ -47,13 +47,15 @@ export class SaleOrderPortalReorder extends Interaction {
      * Track the products added to the cart.
      *
      * @private
-     * @param {Object[]} trackingInfo - A list of product tracking information.
+     * @param {Object} data - The data containing currency and product tracking information.
      *
      * @returns {void}
      */
-    _trackProducts(trackingInfo) {
+    _trackProducts(data) {
         document.querySelector('.oe_website_sale').dispatchEvent(
-            new CustomEvent('add_to_cart_event', {'detail': trackingInfo})
+            new CustomEvent('add_to_cart_event', {
+                detail: { currency: data.currency, items: data.tracking_info },
+            })
         );
     }
 }

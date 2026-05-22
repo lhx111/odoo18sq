@@ -486,6 +486,9 @@ export class CartService {
         if (!data) {
             return 0;
         }
+        if (data.quantity) {
+            this._trackProducts(data);
+        }
         if (shouldRedirectToCart) {
             redirect('/shop/cart');
             return data.quantity;
@@ -497,9 +500,6 @@ export class CartService {
         };
         for (const notification of data.notifications) {
             this._showCartNotification(notification);
-        }
-        if (data.quantity) {
-            this._trackProducts(data.tracking_info);
         }
         return data.quantity;
     }
@@ -550,9 +550,11 @@ export class CartService {
      *
      * @returns {void}
      */
-    _trackProducts(trackingInfo) {
+    _trackProducts(data) {
         document.querySelector('.oe_website_sale').dispatchEvent(
-            new CustomEvent('add_to_cart_event', {'detail': trackingInfo})
+            new CustomEvent('add_to_cart_event', {
+                detail: { currency: data.currency, items: data.tracking_info },
+            })
         );
     }
 }
