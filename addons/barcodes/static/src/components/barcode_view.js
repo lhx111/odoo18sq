@@ -1,5 +1,4 @@
 import { useState, useExternalListener } from "@web/owl2/utils";
-import { _t } from "@web/core/l10n/translation";
 import { Component, useRef } from "@odoo/owl";
 import { BarcodeVideoScanner, isBarcodeScannerSupported } from "@web/core/barcode/barcode_video_scanner";
 import { BarcodeInput } from "./barcode_input";
@@ -13,6 +12,7 @@ export class BarcodeView extends Component {
 
     static props = {
         ...BarcodeVideoScanner.props,
+        onInputSubmit: { type: Function },
         slots: { type: Object, optional: true },
         inputFocus: { type: Boolean, optional: true },
     }
