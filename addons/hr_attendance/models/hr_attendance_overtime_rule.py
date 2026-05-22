@@ -474,9 +474,29 @@ class HrAttendanceOvertimeRule(models.Model):
 
         for employee in employees:
             if {'work_days', 'non_work_days'} & timing_type_set:
+<<<<<<< 4708183e06976d17a3b5b3d9cf7388e2b88e4849
                 intervals_by_timing_type['work_days'][employee] = _generate_days_intervals(
                     schedules_intervals_by_employee['schedule'][employee] - schedules_intervals_by_employee['leave'][employee]
                 )
+||||||| 006a6a1cc6e50bd8b328d0cabb7abbcf610e34bb
+                intervals_by_timing_type['work_days'][employee] = _generate_days_intervals(
+                    schedules_intervals_by_employee['schedule'][employee]['work'] - schedules_intervals_by_employee['leave'][employee]
+                )
+=======
+                sudo_calendar = employee.sudo().resource_calendar_id
+                if sudo_calendar and sudo_calendar.flexible_hours:
+                    intervals_by_timing_type['work_days'][employee] = _generate_days_intervals(
+                        Intervals([(
+                            datetime.combine(min_check_in, datetime.min.time()),
+                            datetime.combine(max_check_out, datetime.max.time()),
+                            self.env['resource.calendar'],
+                        )]) - schedules_intervals_by_employee['leave'][employee]
+                    )
+                else:
+                    intervals_by_timing_type['work_days'][employee] = _generate_days_intervals(
+                        schedules_intervals_by_employee['schedule'][employee]['work'] - schedules_intervals_by_employee['leave'][employee]
+                    )
+>>>>>>> 81eb0d057dd089e412e8ccf16f454eb37bd57e53
             if 'non_work_days' in timing_type_set:
                 intervals_by_timing_type['non_work_days'][employee] = _generate_days_intervals(
                     _invert_intervals(
