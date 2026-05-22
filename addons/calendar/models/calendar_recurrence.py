@@ -50,8 +50,8 @@ RRULE_TYPE_SELECTION = [
 ]
 
 END_TYPE_SELECTION = [
-    ('count', 'Number of repetitions'),
-    ('end_date', 'End date'),
+    ('count', 'Repeating'),
+    ('end_date', 'Until'),
     ('forever', 'Forever'),
 ]
 
@@ -106,7 +106,7 @@ class CalendarRecurrence(models.Model):
     rrule_type = fields.Selection(RRULE_TYPE_SELECTION, default='weekly')
     end_type = fields.Selection(END_TYPE_SELECTION, default='forever')
     interval = fields.Integer(default=1)
-    count = fields.Integer(default=1)
+    count = fields.Integer(default=10)
     mon = fields.Boolean()
     tue = fields.Boolean()
     wed = fields.Boolean()
