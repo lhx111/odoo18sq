@@ -2812,6 +2812,7 @@ export class PosStore extends WithLazyGetterTrap {
     async onPrepLinesSynced(prepLinePairs) {}
 
     async createComboFromLines(productTmpl, combinations) {
+<<<<<<< 30b98b44a43bd02060e19c011818c7c9bb419ecf
         const prepLinePairs = [];
         const handlePreparationHistory = (srcLine, destLine, qty) => {
             const prepLines = srcLine.prep_line_ids;
@@ -2841,11 +2842,15 @@ export class PosStore extends WithLazyGetterTrap {
             }
         };
 
+||||||| 5a53826b960138a4b6c91a5462ec729370949089
+=======
+        const order = this.selectedOrder;
+>>>>>>> ec50500c794d9a17d0781265fc959c0131591e34
         const concernedLinesQty = {};
         combinations.forEach((items) => {
             for (const combo of Object.values(items)) {
                 for (const uuid of Object.keys(combo)) {
-                    const line = this.selectedOrder.lines.find((l) => l.uuid === uuid);
+                    const line = order.lines.find((l) => l.uuid === uuid);
                     if (!line) {
                         continue;
                     }
@@ -2870,7 +2875,7 @@ export class PosStore extends WithLazyGetterTrap {
             const comboPrices = computeComboItems(
                 productTmpl.product_variant_ids[0],
                 payload[0],
-                this.selectedOrder.pricelist_id,
+                order.pricelist_id,
                 this.data.models["decimal.precision"].getAll(),
                 this.data.models["product.template.attribute.value"].getAllBy("id"),
                 payload[1],
@@ -2888,7 +2893,7 @@ export class PosStore extends WithLazyGetterTrap {
                 linkOldNewLines[cl.uuid] = 0;
             });
 
-            const oldLines = this.selectedOrder.lines.filter((l) =>
+            const oldLines = order.lines.filter((l) =>
                 Object.keys(concernedLinesQty).includes(l.uuid)
             );
 
@@ -2899,18 +2904,55 @@ export class PosStore extends WithLazyGetterTrap {
                         continue;
                     }
                     if (link.qty >= concernedLinesQty[oldLine.uuid]) {
+<<<<<<< 30b98b44a43bd02060e19c011818c7c9bb419ecf
                         handlePreparationHistory(oldLine, link, concernedLinesQty[oldLine.uuid]);
+||||||| 5a53826b960138a4b6c91a5462ec729370949089
+                        this.handlePreparationHistory(
+                            this.selectedOrder.last_order_preparation_change.lines,
+                            this.selectedOrder.last_order_preparation_change.lines,
+                            oldLine,
+                            link,
+                            concernedLinesQty[oldLine.uuid]
+                        );
+=======
+                        this.handlePreparationHistory(
+                            order.last_order_preparation_change.lines,
+                            order.last_order_preparation_change.lines,
+                            oldLine,
+                            link,
+                            concernedLinesQty[oldLine.uuid]
+                        );
+>>>>>>> ec50500c794d9a17d0781265fc959c0131591e34
                         linkOldNewLines[link.uuid] += concernedLinesQty[oldLine.uuid];
                         concernedLinesQty[oldLine.uuid] = 0;
                         break;
                     } else {
+<<<<<<< 30b98b44a43bd02060e19c011818c7c9bb419ecf
                         handlePreparationHistory(oldLine, link, link.qty);
+||||||| 5a53826b960138a4b6c91a5462ec729370949089
+                        this.handlePreparationHistory(
+                            this.selectedOrder.last_order_preparation_change.lines,
+                            this.selectedOrder.last_order_preparation_change.lines,
+                            oldLine,
+                            link,
+                            link.qty
+                        );
+=======
+                        this.handlePreparationHistory(
+                            order.last_order_preparation_change.lines,
+                            order.last_order_preparation_change.lines,
+                            oldLine,
+                            link,
+                            link.qty
+                        );
+>>>>>>> ec50500c794d9a17d0781265fc959c0131591e34
                         linkOldNewLines[link.uuid] += link.qty;
                         concernedLinesQty[oldLine.uuid] -= link.qty;
                     }
                 }
             }
 
+<<<<<<< 30b98b44a43bd02060e19c011818c7c9bb419ecf
             if (comboLine.combo_line_ids.some((cl) => cl.prep_line_ids.length)) {
                 const firstChildPrepLine = comboLine.combo_line_ids.flatMap(
                     (cl) => cl.prep_line_ids
@@ -2923,22 +2965,55 @@ export class PosStore extends WithLazyGetterTrap {
                     cancelled: 0,
                 });
                 prepLinePairs.push([firstChildPrepLine.uuid, newComboParentPrepLine.uuid]);
+||||||| 5a53826b960138a4b6c91a5462ec729370949089
+            // make orderline ignored by preparation printers if at least one child orderline has already been sent to the kitchen
+            if (
+                comboLine.combo_line_ids.some(
+                    (cl) =>
+                        this.selectedOrder.last_order_preparation_change.lines[cl.preparationKey]
+                )
+            ) {
+                this.selectedOrder.last_order_preparation_change[comboLine.preparationKey] = {
+                    ignoreQty: comboLine.qty,
+                };
+=======
+            // make orderline ignored by preparation printers if at least one child orderline has already been sent to the kitchen
+            if (
+                comboLine.combo_line_ids.some(
+                    (cl) => order.last_order_preparation_change.lines[cl.preparationKey]
+                )
+            ) {
+                order.last_order_preparation_change[comboLine.preparationKey] = {
+                    ignoreQty: comboLine.qty,
+                };
+>>>>>>> ec50500c794d9a17d0781265fc959c0131591e34
             }
         }
+        let needsSync = false;
         for (const [lineUuid, newQty] of Object.entries(concernedLinesQty)) {
             const line = this.models["pos.order.line"].getBy("uuid", lineUuid);
+            if (Number.isInteger(line.id)) {
+                needsSync = true;
+            }
             if (newQty > 0) {
                 line.setQuantity(newQty);
             } else {
                 line.order_id.removeOrderline(line);
             }
         }
+<<<<<<< 30b98b44a43bd02060e19c011818c7c9bb419ecf
         if (prepLinePairs.length) {
             await this.syncAllOrders({ orders: [this.selectedOrder] });
             await this.onPrepLinesSynced(prepLinePairs);
         }
+||||||| 5a53826b960138a4b6c91a5462ec729370949089
+=======
+        if (needsSync) {
+            await this.syncAllOrders({ orders: [order] });
+        }
+>>>>>>> ec50500c794d9a17d0781265fc959c0131591e34
         if (comboLine) {
-            this.selectedOrder.selectOrderline(comboLine);
+            order.selectOrderline(comboLine);
         }
         return;
     }
