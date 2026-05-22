@@ -58,11 +58,11 @@ registry.category("web_tour.tours").add('main_flow_tour', {
     tooltipPosition: 'left',
     run: "edit the_flow.product",
 }, {
-    trigger: ".o_field_widget[name=tracking] input",
+    trigger: ".o_field_widget[name=reckoning] input",
     content: _t("Un-set product tracking"),
     tooltipPosition: 'right',
     run: function({ anchor }) {
-        anchor.value = "";
+        anchor.value = "None";
     },
 }, {
     trigger: '.o_notebook .nav-link:contains("Inventory")',
