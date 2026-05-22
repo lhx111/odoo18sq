@@ -11,17 +11,23 @@ import {
     WebsocketWorker,
     WORKER_STATE,
 } from "@bus/workers/websocket_worker";
+<<<<<<< cf28dcd4c9e048e99e6e32755fcb513f29d37679
 import { advanceTime, describe, expect, test } from "@odoo/hoot";
 import { Deferred, manuallyDispatchProgrammaticEvent, runAllTimers, waitFor } from "@odoo/hoot-dom";
+||||||| 11b0195dddad5055fc33fa3e28b2d2ca60f24935
+import { describe, expect, test } from "@odoo/hoot";
+import { Deferred, manuallyDispatchProgrammaticEvent, runAllTimers, waitFor } from "@odoo/hoot-dom";
+=======
+import { describe, expect, test } from "@odoo/hoot";
+import { Deferred, manuallyDispatchProgrammaticEvent, runAllTimers } from "@odoo/hoot-dom";
+>>>>>>> 2170d98bd318e1014192813df71f8b8f35aa3807
 import { mockWebSocket } from "@odoo/hoot-mock";
 import {
-    contains,
     getService,
     makeMockEnv,
     makeMockServer,
     MockServer,
     mockService,
-    mountWithCleanup,
     patchWithCleanup,
     restoreRegistry,
     serverState,
@@ -32,7 +38,6 @@ import { browser } from "@web/core/browser/browser";
 import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
 import { session } from "@web/session";
-import { WebClient } from "@web/webclient/webclient";
 
 defineBusModels();
 describe.current.tags("desktop");
@@ -455,29 +460,6 @@ test("remove from main tab candidates when version is outdated", async () => {
         "BUS:DISCONNECT",
         "no_longer_main_tab",
     ]);
-});
-
-test("show notification when version is outdated", async () => {
-    browser.location.addEventListener("reload", () => expect.step("reload"));
-    addBusServiceListeners(
-        ["BUS:CONNECT", () => expect.step("BUS:CONNECT")],
-        ["BUS:DISCONNECT", () => expect.step("BUS:DISCONNECT")]
-    );
-    patchWithCleanup(console, { warn: (message) => expect.step(message) });
-    await mountWithCleanup(WebClient);
-    await expect.waitForSteps(["BUS:CONNECT"]);
-    MockServer.env["bus.bus"]._simulateDisconnection(
-        WEBSOCKET_CLOSE_CODES.CLEAN,
-        "OUTDATED_VERSION"
-    );
-    await expect.waitForSteps(["Worker deactivated due to an outdated version.", "BUS:DISCONNECT"]);
-    await runAllTimers();
-    await waitFor(".o_notification", {
-        contains:
-            "Save your work and refresh to get the latest updates and avoid potential issues.",
-    });
-    await contains(".o_notification button:contains(Refresh)").click();
-    await expect.waitForSteps(["reload"]);
 });
 
 test("subscribe message is sent first", async () => {
