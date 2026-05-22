@@ -1391,7 +1391,7 @@ class Website(models.CachedModel):
                 return self.browse(website_id)
 
         if fallback is False:
-            return self.browse(False)
+            return self.browse(False).with_context(website_id=False)
 
         if 'host_id' in self.env.context:
             # during the match of env['ir.http'], the website information was
