@@ -19,7 +19,7 @@ class EventTypeTicket(models.Model):
     # product
     product_id = fields.Many2one(
         'product.product', string='Product', required=True, index=True,
-        domain=[("service_tracking", "=", "event")], default=_default_product_id)
+        domain=[("service_tracking", "=", "event")], default=_default_product_id, init_column='_init_product_id')
     currency_id = fields.Many2one(related="product_id.currency_id", string="Currency")
     price = fields.Float(
         string='Ticket Price', compute='_compute_price',
@@ -74,10 +74,7 @@ class EventTypeTicket(models.Model):
                 total_additional_products_price_reduce += (1.0 - contextual_discount) * product.lst_price
             ticket.total_price_reduce = ticket.price_reduce + total_additional_products_price_reduce
 
-    def _init_column(self, column_name):
-        if column_name != "product_id":
-            return super()._init_column(column_name)
-
+    def _init_product_id(self):
         # fetch void columns
         self.env.cr.execute("SELECT id FROM %s WHERE product_id IS NULL" % self._table)
         ticket_type_ids = self.env.cr.fetchall()
@@ -85,8 +82,8 @@ class EventTypeTicket(models.Model):
             return
 
         # update existing columns
-        _logger.debug("Table '%s': setting default value of new column %s to unique values for each row",
-                      self._table, column_name)
+        _logger.debug("Table '%s': setting default value of new column product_id to unique values for each row",
+                      self._table)
         default_event_product = self.env.ref('event_product.product_product_event', raise_if_not_found=False)
         if default_event_product:
             product_id = default_event_product.id

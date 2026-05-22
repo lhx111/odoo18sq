@@ -19,6 +19,7 @@ class EventBoothCategory(models.Model):
     product_id = fields.Many2one(
         'product.product', string='Product', required=True,
         domain=[('service_tracking', '=', 'event_booth')], default=_default_product_id,
+        init_column='_init_product_id',
         groups="event.group_event_registration_desk")
     price = fields.Float(
         string='Price', compute='_compute_price', min_display_digits='Product Price', readonly=False,
@@ -85,12 +86,9 @@ class EventBoothCategory(models.Model):
             taxes = tax_ids.compute_all(category.price_reduce, category.currency_id, 1.0, product=category.product_id)
             category.price_reduce_taxinc = taxes['total_included'] or 0
 
-    def _init_column(self, column_name):
+    def _init_product_id(self):
         """ Initialize product_id for existing columns when installing sale
         bridge, to ensure required attribute is fulfilled. """
-        if column_name != "product_id":
-            return super(EventBoothCategory, self)._init_column(column_name)
-
         # fetch void columns
         self.env.cr.execute("SELECT id FROM %s WHERE product_id IS NULL" % self._table)
         booth_category_ids = self.env.cr.fetchall()
@@ -98,8 +96,8 @@ class EventBoothCategory(models.Model):
             return
 
         # update existing columns
-        _logger.debug("Table '%s': setting default value of new column %s to unique values for each row",
-                      self._table, column_name)
+        _logger.debug("Table '%s': setting default value of new column product_id to unique values for each row",
+                      self._table)
         default_booth_product = self._default_product_id()
         if default_booth_product:
             product_id = default_booth_product.id
