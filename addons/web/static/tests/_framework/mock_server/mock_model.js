@@ -529,7 +529,6 @@ function isValidFieldValue(record, fieldDef) {
         return true;
     }
     switch (fieldDef.type) {
-        case "binary":
         case "char":
         case "html":
         case "text": {
@@ -568,6 +567,10 @@ function isValidFieldValue(record, fieldDef) {
         case "many2one_reference": {
             return isValidId(value, fieldDef, record);
         }
+        case "binary":
+            return typeof value === "string" || (
+                typeof value === "object" && value.content !== undefined
+            );
         case "properties": {
             return isObject(value);
         }
@@ -3414,6 +3417,15 @@ export class Model extends Array {
                     }
                 } else if (isX2MField(field)) {
                     result[field.name] = record[field.name] || [];
+                } else if (field.type === "binary" && record[field.name]) {
+                    if (typeof record[field.name] === "string") {
+                        result[field.name] = {file_name: "", size: record[field.name].length};
+                    } else {
+                        result[field.name] = {
+                            file_name: record[field.name].file_name || "",
+                            size: record[field.name].size || record[field.name].content?.length || 0,
+                        };
+                    }
                 } else if (field.type === "properties") {
                     const container = this._getPropertyContainer(field, record);
                     if (container) {
