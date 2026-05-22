@@ -26,7 +26,7 @@ class RedsysController(http.Controller):
 
         :param dict encoded_data: The encoded payment data.
         """
-        data = json.loads(base64.b64decode(encoded_data['Ds_MerchantParameters']).decode())
+        data = json.loads(base64.b64decode(encoded_data.get('Ds_MerchantParameters')).decode())
         _logger.info("Handling redirection from Redsys with data:\n%s", pprint.pformat(data))
         tx_sudo = request.env['payment.transaction'].sudo()._search_by_reference('redsys', data)
         if tx_sudo:
