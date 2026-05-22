@@ -442,8 +442,10 @@
                                 t-set="combination_info"
                                 t-value="order_line.product_id._get_combination_info_variant()"
                             />
+                            <t t-set="is_donation_line" t-value="order_line._is_donation()"/>
+                            <t t-set="reorder_price_unit" t-value="order_line.price_unit if is_donation_line else combination_info['price']"/>
                             <small
-                                t-out="combination_info['price'] * order_line.product_uom_qty"
+                                t-out="reorder_price_unit * order_line.product_uom_qty"
                                 t-options="{
                                     'widget': 'monetary',
                                     'display_currency': website.currency_id,
@@ -455,7 +457,7 @@
                                 type="text"
                                 t-att-value="int(order_line.product_uom_qty)"
                                 class="o_wsale_quick_reorder_qty_input form-control text-center"
-                                t-att-data-price-unit="combination_info['price']"
+                                t-att-data-price-unit="reorder_price_unit"
                                 t-att-data-currency-digits="combination_info['currency'].decimal_places"
                             />
                             <button
@@ -467,6 +469,7 @@
                                 t-att-data-product-template-id="order_line.product_id.product_tmpl_id.id"
                                 t-att-data-product-type="order_line.product_id.type"
                                 t-att-data-selected-combo-items="json.dumps(order_line._get_selected_combo_items())"
+                                t-att-data-donation-amount="order_line.price_unit if is_donation_line else None"
                             >
                                 <i class="fa fa-cart-plus"/>
                             </button>

@@ -207,6 +207,14 @@ class SaleOrder(models.Model):
         self.ensure_one()
         return self.order_line.filtered(lambda line: line.reward_id.reward_type == "shipping")
 
+    def _get_no_effect_on_threshold_lines(self):
+        """Exclude donation lines from automatic promotion thresholds and
+        discount computations: a donation amount is what the donor wants to
+        give, never something a discount/reward should change.
+        """
+        lines = super()._get_no_effect_on_threshold_lines()
+        return lines + self.order_line.filtered(lambda line: line._is_donation())
+
     def _allow_nominative_programs(self):
         if not request or not hasattr(request, "website"):
             return super()._allow_nominative_programs()

@@ -126,7 +126,9 @@ class Cart(PaymentPortal):
         product = request.env["product.product"].browse(product_id).exists()
         if not product or not product._is_add_to_cart_allowed():
             raise UserError(
-                self.env._("The given product does not exist therefore it cannot be added to cart.")
+                self.env._(
+                    f"The given product does not exist therefore it cannot be added to cart. product: {product.display_name}, is_add_to_cart_allowed: {product._is_add_to_cart_allowed()}"
+                )
             )
 
         added_qty_per_line = {}

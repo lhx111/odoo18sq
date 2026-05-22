@@ -134,11 +134,15 @@ export class QuickReorder extends Interaction {
                 }));
         }
 
+        const donationAmount = addButtonDataset.donationAmount
+            ? parseFloat(addButtonDataset.donationAmount)
+            : undefined;
         const data = await this.waitFor(rpc('/shop/cart/quick_add', {
             product_template_id: productTemplateId,
             product_id: productId,
             quantity: quantity,
             ...(isCombo && { linked_products: linkedProducts }),
+            ...(donationAmount !== undefined && { donation_amount: donationAmount }),
         }));
 
         data['website_sale.shorter_cart_summary'] = markup(

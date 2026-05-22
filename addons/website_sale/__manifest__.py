@@ -26,6 +26,7 @@
         "data/mail_template_data.xml",
         "data/data.xml",  # Needs mail_template_data
         "data/digest_data.xml",  # Needs mail_template_data
+        "data/donation_product_data.xml",
         "data/ir_actions_server_data.xml",
         "data/ir_cron_data.xml",
         "data/product_attribute_data.xml",
@@ -73,6 +74,8 @@
         "views/website_sale_menus.xml",
         "views/website_sale_visitor_views.xml",
         "views/website_views.xml",
+        # Donation (snippet)
+        "views/snippets/s_donation.xml",
         # Website snippets
         "templates/snippets/snippets.xml",
         "templates/snippets/product_snippet_template_data.xml",
@@ -106,6 +109,7 @@
         "web.assets_frontend": [
             "website_sale/static/src/interactions/**/*",
             "website_sale/static/src/snippets/**/*.js",
+            "website_sale/static/src/snippets/s_donation/donation_snippet.xml",
             "website_sale/static/src/js/tours/tour_utils.js",
             "website_sale/static/src/scss/product_tile.scss",
             "website_sale/static/src/scss/website_sale.scss",
@@ -214,9 +218,7 @@
             # TODO Re-activate when testing edit mode
             # ('remove', 'website_sale/static/src/snippets/**/*.edit.js'),
         ],
-        "html_builder.iframe_add_dialog": [
-            "website_sale/static/src/snippets/**/*.preview.scss",
-        ],
+        "html_builder.iframe_add_dialog": ["website_sale/static/src/snippets/**/*.preview.scss"],
     },
     "author": "Odoo S.A.",
     "license": "LGPL-3",

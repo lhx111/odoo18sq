@@ -551,7 +551,15 @@ export class CartService {
      * @returns {void}
      */
     _trackProducts(trackingInfo) {
-        document.querySelector('.oe_website_sale').dispatchEvent(
+        // The ``.oe_website_sale`` wrapper only exists on shop-related pages.
+        // The cart service can be used from anywhere on the website (e.g.
+        // donation snippets dropped on a non-shop page), so don't fail when
+        // the wrapper is absent.
+        const wrapperEl = document.querySelector('.oe_website_sale');
+        if (!wrapperEl) {
+            return;
+        }
+        wrapperEl.dispatchEvent(
             new CustomEvent('add_to_cart_event', {'detail': trackingInfo})
         );
     }
