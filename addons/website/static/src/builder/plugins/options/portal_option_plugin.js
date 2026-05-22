@@ -6,14 +6,55 @@ import { BuilderAction } from "@html_builder/core/builder_action";
 export class PortalOptionPlugin extends Plugin {
     static id = "portalOption";
     static dependencies = ["customizeWebsite"];
+    static shared = ["loadPortalCardEntries", "getPortalCardEntries", "setPortalCardEntries"];
     /** @type {import("plugins").WebsiteResources} */
     resources = {
         builder_actions: {
             SetStylePortalCardAction,
-            CardVisibilityOptionAction,
+            UpdatePortalCardListAction,
         },
         immutable_link_selectors: [".o_portal_index_card > *"],
+        on_ready_to_save_document_handlers: this.savePortalCardEntries.bind(this),
     };
+
+    async loadPortalCardEntries() {
+        if (!this.portalCardEntriesPromise) {
+            this.portalCardEntriesPromise = this.services.orm.searchRead(
+                "portal.entry",
+                [["category", "!=", "alert"]],
+                ["name", "id", "sequence", "show_in_portal"]
+            );
+        }
+        this.portalCardEntries = await this.portalCardEntriesPromise;
+        return this.portalCardEntries;
+    }
+
+    getPortalCardEntries() {
+        return JSON.stringify(this.portalCardEntries || []);
+    }
+
+    setPortalCardEntries(entries) {
+        this.portalCardEntries = typeof entries === "string" ? JSON.parse(entries) : entries;
+        this.portalCardEntriesPromise = Promise.resolve(this.portalCardEntries);
+        this.portalCardEntriesDirty = true;
+    }
+
+    async savePortalCardEntries() {
+        if (!this.portalCardEntriesDirty) {
+            return false;
+        }
+        await Promise.all(
+            // TODO DUAU: do it in a single write if possible
+            this.portalCardEntries.map((entry, index) =>
+                this.services.orm.write("portal.entry", [parseInt(entry.id)], {
+                    sequence: (index + 1) * 10,
+                    show_in_portal: entry.show_in_portal,
+                })
+            )
+        );
+        this.portalCardEntriesDirty = false;
+        return true;
+    }
 }
 
 export class SetStylePortalCardAction extends StyleAction {
@@ -53,25 +94,19 @@ export class SetStylePortalCardAction extends StyleAction {
     }
 }
 
-export class CardVisibilityOptionAction extends BuilderAction {
-    static id = "cardVisibilityOption";
+export class UpdatePortalCardListAction extends BuilderAction {
+    static id = "updatePortalCardList";
+    static dependencies = ["portalOption"];
 
     setup() {
-        this.reload = {};
+        this.preview = false;
     }
     apply({ value }) {
-        this.toggleCardVisibility(value, true);
+        // TODO DUAU: It sets it but doesn't update anything on the page, as it's usually on the reload, so we need custom stuff
+        this.dependencies.portalOption.setPortalCardEntries(value);
     }
-    clean({ value }) {
-        this.toggleCardVisibility(value, false);
-    }
-    async toggleCardVisibility(value, show) {
-        await this.services.orm.write("portal.entry", [parseInt(value)], {
-            show_in_portal: show,
-        });
-    }
-    isApplied({ editingElement, value }) {
-        return !!editingElement.querySelector(`[data-id='${value}']`);
+    getValue() {
+        return this.dependencies.portalOption.getPortalCardEntries();
     }
 }
 

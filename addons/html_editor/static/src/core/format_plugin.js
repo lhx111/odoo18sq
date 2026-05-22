@@ -184,6 +184,8 @@ export class FormatPlugin extends Plugin {
                 id: "strikethrough",
                 description: _t("Strikethrough (Ctrl + 5)"),
                 groupId: "decoration",
+                // TODO DUAU: check with LEBL if we really wan't that
+                namespaces: ["compact", "expanded"],
                 commandId: "formatStrikethrough",
                 isActive: isFormatted(this, "strikeThrough"),
                 isDisabled: (sel, nodes) => nodes.some((node) => !isStylable(node)),

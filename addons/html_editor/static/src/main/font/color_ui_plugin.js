@@ -35,6 +35,8 @@ export class ColorUIPlugin extends Plugin {
             {
                 id: "backcolor",
                 groupId: "decoration",
+                // TODO DUAU: check with LEBL if we really wan't that
+                namespaces: ["compact", "expanded"],
                 description: _t("Apply Background Color"),
                 Component: ColorSelector,
                 props: this.getPropsForColorSelector("background"),
