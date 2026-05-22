@@ -20,7 +20,7 @@ class WebsiteSaleLoyaltyTestUi(TestSaleCommon, HttpCase):
         super().setUpClass()
 
         if "payment_stripe" in cls.env["ir.module.module"]._installed():
-            cls.env["payment.provider"].with_context(skip_required_if_provider_check=True).search([
+            cls.env["payment.provider"].search([
                 ("code", "=", "stripe")
             ]).allow_express_checkout = False
 

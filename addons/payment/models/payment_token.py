@@ -92,9 +92,15 @@ class PaymentToken(models.Model):
         """
         if "active" in vals:
             if vals["active"]:
-                if any(not token.payment_method_id.active for token in self):
+                if any(
+                    not token.payment_method_id.active or not token.provider_id.active
+                    for token in self
+                ):
                     raise UserError(
-                        self.env._("You can't unarchive tokens linked to inactive payment methods.")
+                        self.env._(
+                            "You can't unarchive tokens linked to inactive payment methods"
+                            "or archived providers."
+                        )
                     )
             else:
                 # Call the handlers in sudo mode because this method might have been called by RPC.

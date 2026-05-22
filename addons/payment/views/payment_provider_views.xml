@@ -7,6 +7,7 @@
         <field name="arch" type="xml">
             <form string="Payment provider">
                 <!-- Prevent considering the field readonly and thus allow writing on it. -->
+                <field name="active" invisible="1"/>
                 <field name="is_published" invisible="1"/>
                 <sheet>
                     <!-- === Stat Buttons === -->
@@ -40,6 +41,7 @@
                             invisible="transaction_count == 0"
                             class="oe_stat_button"
                             icon="fa-dollar"
+                            context="{'search_default_done_transactions':1}"
                         >
                             <div class="o_stat_info">
                                 <span class="o_stat_value order-first d-flex gap-1">
@@ -87,7 +89,13 @@
                         name="web_ribbon"
                         title="Test Mode"
                         bg_color="text-bg-warning"
-                        invisible="module_state != 'installed' or test_mode == False"
+                        invisible="module_state != 'installed' or test_mode == False or not active"
+                    />
+                    <widget
+                        name="web_ribbon"
+                        title="Archived"
+                        bg_color="text-bg-danger"
+                        invisible="active"
                     />
                     <div class="oe_title">
                         <h1><field name="name" placeholder="Name"/></h1>
@@ -331,6 +339,7 @@
                             ('payment_method_ids.brand_ids.code', 'ilike', self)
                        ]"
                 />
+                <filter name="archived_provider" string="Archived" domain="[('active', '=', False)]"/>
                 <filter name="provider_installed" string="Installed" domain="[('module_state', '=', 'installed')]"/>
                 <group>
                     <filter string="Provider" name="code" context="{'group_by': 'code'}"/>

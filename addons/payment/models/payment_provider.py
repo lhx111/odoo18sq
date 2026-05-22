@@ -28,6 +28,7 @@ class PaymentProvider(models.Model):
     # Configuration fields
     name = fields.Char(string="Name", required=True, translate=True)
     sequence = fields.Integer(string="Sequence", help="Define the display order")
+    active = fields.Boolean(string="Active", default=True)
     code = fields.Selection(
         string="Code",
         help="The technical code of this payment provider.",
@@ -385,16 +386,23 @@ class PaymentProvider(models.Model):
         vals_list = super().copy_data(default=default)
         for provider, vals in zip(self, vals_list):
             if "name" not in default or "company_id" not in default:
-                vals["name"] = _("%s (copy)", provider.name)
+                vals["name"] = provider.env._("%s (copy)", provider.name)
             vals["test_mode"] = True
         return vals_list
 
     def write(self, vals):
-        if "test_mode" in vals:
+        archiving = vals.get("active") is False
+        if "test_mode" in vals or archiving:
             self._archive_linked_tokens()
 
         result = super().write(vals)
         self._check_required_if_provider()
+
+        if archiving:
+            self._deactivate_unsupported_payment_methods()
+
+        if "active" in vals and not archiving:
+            self._activate_default_pms()
 
         return result
 
@@ -455,7 +463,7 @@ class PaymentProvider(models.Model):
         :return: None
         """
         unsupported_pms = self.payment_method_ids.filtered(
-            lambda pm: not any(p.module_state == "installed" for p in pm.provider_ids)
+            lambda pm: not any(p.module_state == "installed" and p.active for p in pm.provider_ids)
         )
         (unsupported_pms + unsupported_pms.brand_ids).active = False
 
@@ -541,7 +549,6 @@ class PaymentProvider(models.Model):
         :rtype: bool
         """
         self.ensure_one()
-        self = self.with_context(skip_required_if_provider_check=True)
         return self.write({"is_published": False, **self._get_reset_values()})
 
     def _get_reset_values(self):
@@ -570,7 +577,7 @@ class PaymentProvider(models.Model):
             "type": "ir.actions.act_window",
             "name": self.env._("Payment Transactions"),
             "res_model": "payment.transaction",
-            "view_mode": "list,kanban,form",
+            "view_mode": "list,form",
             "domain": [
                 ("id", "in", self.with_context(active_test=False).payment_transaction_ids.ids)
             ],

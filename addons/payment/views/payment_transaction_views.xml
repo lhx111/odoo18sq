@@ -108,6 +108,10 @@
                     name="live_transactions"
                     domain="[('is_live', '=', True)]"
                 />
+                <filter string="Done"
+                        name="done_transactions"
+                        domain="[('state', '=', 'done')]"
+                />
                 <group>
                     <filter string="Provider" name="provider_id" context="{'group_by': 'provider_id'}"/>
                     <filter string="Partner" name="partner_id" context="{'group_by': 'partner_id'}"/>

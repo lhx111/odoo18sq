@@ -73,7 +73,7 @@ class PaymentProvider(models.Model):
         :return: The API URL.
         :rtype: str
         """
-        if self.state == "enabled":
+        if not self.test_mode:
             return "https://payment.ecpay.com.tw/Cashier/AioCheckOut/V5"
         # 'test'
         return "https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5"

@@ -83,7 +83,7 @@ class PaymentProvider(models.Model):
                 or provider.available_currency_ids.name != account_currency
             ):
                 raise ValidationError(
-                    self.env._(
+                    provider.env._(
                         "Only the currency %s is available for this account.", account_currency
                     )
                 )
@@ -97,7 +97,7 @@ class PaymentProvider(models.Model):
         for provider in self.filtered(lambda p: p.code == "mercado_pago" and not p.test_mode):
             if not provider.mercado_pago_access_token:
                 raise ValidationError(
-                    _(
+                    provider.env._(
                         'Mercado Pago credentials are missing. Click the "Connect" button to set'
                         " up your account."
                     )

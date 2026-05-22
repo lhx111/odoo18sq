@@ -95,14 +95,14 @@ class PaymentProvider(models.Model):
                 if not provider.razorpay_key_id or not provider.razorpay_key_secret:
                     if provider.razorpay_is_oauth_supported:
                         raise ValidationError(
-                            _(
+                            provider.env._(
                                 "Razorpay credentials are missing. Please set the state back to"
                                 " 'Disabled' and click the \"Connect\" button to set up your"
                                 " account."
                             )
                         )
                     raise ValidationError(
-                        _(
+                        provider.env._(
                             "Razorpay credentials are missing. Please fill them to set up your"
                             " account."
                         )
