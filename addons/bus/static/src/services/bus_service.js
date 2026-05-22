@@ -1,3 +1,4 @@
+<<<<<<< cf28dcd4c9e048e99e6e32755fcb513f29d37679
 import { reactive } from "@web/owl2/utils";
 import { browser } from "@web/core/browser/browser";
 import { _t } from "@web/core/l10n/translation";
@@ -5,7 +6,21 @@ import { Deferred } from "@web/core/utils/concurrency";
 import { registry } from "@web/core/registry";
 import { session } from "@web/session";
 import { EventBus } from "@odoo/owl";
+||||||| 11b0195dddad5055fc33fa3e28b2d2ca60f24935
+import { browser } from "@web/core/browser/browser";
+import { _t } from "@web/core/l10n/translation";
+import { Deferred } from "@web/core/utils/concurrency";
+import { registry } from "@web/core/registry";
+import { session } from "@web/session";
+import { EventBus, reactive } from "@odoo/owl";
+=======
+import { EventBus, reactive } from "@odoo/owl";
+import { browser } from "@web/core/browser/browser";
+import { registry } from "@web/core/registry";
+>>>>>>> 2170d98bd318e1014192813df71f8b8f35aa3807
 import { user } from "@web/core/user";
+import { Deferred } from "@web/core/utils/concurrency";
+import { session } from "@web/session";
 
 // List of worker events that should not be broadcasted.
 const INTERNAL_EVENTS = new Set([
@@ -93,6 +108,7 @@ export const busService = {
                     state.workerState = data;
                     break;
                 case "BUS:OUTDATED": {
+<<<<<<< cf28dcd4c9e048e99e6e32755fcb513f29d37679
                     if (data.unregisterMultiTab) {
                         multiTab.unregister();
                     }
@@ -115,6 +131,30 @@ export const busService = {
                             ],
                         }
                     );
+||||||| 11b0195dddad5055fc33fa3e28b2d2ca60f24935
+                    multiTab.unregister();
+                    notification.add(
+                        _t(
+                            "Save your work and refresh to get the latest updates and avoid potential issues."
+                        ),
+                        {
+                            title: _t("The page is out of date"),
+                            type: "warning",
+                            sticky: true,
+                            buttons: [
+                                {
+                                    name: _t("Refresh"),
+                                    primary: true,
+                                    onClick: () => {
+                                        browser.location.reload();
+                                    },
+                                },
+                            ],
+                        }
+                    );
+=======
+                    multiTab.unregister();
+>>>>>>> 2170d98bd318e1014192813df71f8b8f35aa3807
                     break;
                 }
             }
