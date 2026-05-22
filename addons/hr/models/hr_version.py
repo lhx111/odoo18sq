@@ -157,7 +157,7 @@ class HrVersion(models.Model):
     contract_date_end = fields.Date(
         'Contract End Date', tracking=1, help="End date of the contract (if it's a fixed-term contract).",
         groups="hr.group_hr_manager")
-    fixed_term = fields.Boolean('Fixed Term', tracking=1, groups='hr.group_hr_manager')
+    fixed_term = fields.Boolean(string='Fixed Term', compute='_compute_fixed_term', store=True, readonly=False, tracking=1, groups='hr.group_hr_manager')
     trial_date_end = fields.Date('End of Trial Period', help="End date of the trial period (if there is one).",
                                  groups="hr.group_hr_manager", tracking=1)
     date_start = fields.Date(compute='_compute_dates', groups="hr.group_hr_manager", search="_search_start_date")
@@ -443,6 +443,17 @@ class HrVersion(models.Model):
         for version in self:
             version.is_fully_flexible = version._is_fully_flexible()
             version.is_flexible = version._is_fully_flexible() or (not version.resource_calendar_id and (version.hours_per_week or version.hours_per_day))
+
+    @api.depends('contract_date_end')
+    def _compute_fixed_term(self):
+        for version in self:
+            if not version.contract_date_end:
+                version.fixed_term = False
+            elif (
+                version._origin.contract_date_start != version.contract_date_start
+                and version._origin.contract_date_end != version.contract_date_end
+            ):
+                version.fixed_term = True
 
     @api.model
     def _get_whitelist_fields_from_template(self):
