@@ -28,6 +28,7 @@ import { ChannelMember } from "@mail/discuss/core/common/channel_member_model";
 
 import {
     advanceTime,
+    animationFrame,
     beforeEach,
     describe,
     expect,
@@ -414,7 +415,7 @@ test("'New Meeting' in mobile", async () => {
 });
 
 test.tags("owl3");
-test.skip("Dropzones below fullscreen meeting view are disabled", async () => {
+test("Dropzones below fullscreen meeting view are disabled", async () => {
     const popoutIframe = document.createElement("iframe");
     const outsideArea = document.createElement("div");
     getFixture().appendChild(outsideArea);
@@ -440,9 +441,7 @@ test.skip("Dropzones below fullscreen meeting view are disabled", async () => {
         },
         close: () => {
             popoutWindow.closed = true;
-            popoutIframe.remove(
-                popoutWindow.document.querySelector(".o-mail-PopoutAttachmentView")
-            );
+            popoutIframe.remove();
         },
     };
     patchWithCleanup(window, { documentPictureInPicture: false });
@@ -492,6 +491,8 @@ test.skip("Dropzones below fullscreen meeting view are disabled", async () => {
     await contains(".o-Dropzone"); // only dropzone in discuss app
     await dropFiles(".o-Dropzone", [textFile_2]);
     await contains(".o-mail-Discuss .o-mail-AttachmentContainer:not(.o-isUploading)", { count: 2 });
+    await click("button[title='Disconnect']");
+    await animationFrame();
 });
 
 test("Systray icon shows latest action", async () => {
