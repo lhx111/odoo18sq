@@ -462,7 +462,7 @@ class TestHrVersion(TestHrCommon):
         })
 
         with self.assertRaises(ValidationError):
-            versions[:2].contract_date_end = "2020-9-30"
+            versions.contract_date_end = "2020-9-30"
 
     def test_multi_edit_other(self):
         """
@@ -897,3 +897,97 @@ class TestHrVersion(TestHrCommon):
         self.assertEqual(versions, v1)
         versions = self.env['hr.version'].search([('employee_id', '=', employee.id), ('date_end', '>', '2026-06-01')])
         self.assertEqual(versions, v2)
+
+    def test_contract_date_end_before_version(self):
+        """
+        Checks that when we change the end date of a contract before the start of a version, this version has a new
+        contract date start.
+        """
+        employee = self.env['hr.employee'].create({
+            'name': 'John Doe',
+            'date_version': '2026-01-01',
+            'contract_date_start': '2026-01-01'
+        })
+        v1 = employee.version_id
+        v2 = employee.create_version({
+            'date_version': '2026-06-01',
+        })
+        self.assertEqual(v1.contract_date_start, v2.contract_date_start)
+        self.assertEqual(v1.contract_date_end, v2.contract_date_end)
+        v1.write({'contract_date_end': '2026-05-31'})
+        self.assertEqual(employee.first_contract_date, date(2026, 1, 1))
+        self.assertEqual(v2.contract_date_start, date(2026, 6, 1))
+        self.assertEqual(v2.contract_date_end, False)
+
+    def test_version_date_include_all_contracts(self):
+        """
+        Version 1 | version 2 | version 3, each with separate contract start dates and contract end dates.
+        When extending version 1 contract end date on version 3, all versions should have the same contract dates.
+        """
+        employee = self.env['hr.employee'].create({
+            'name': 'John Doe',
+            'date_version': '2026-01-01',
+            'contract_date_start': '2026-01-01',
+            'contract_date_end': '2026-05-31'
+        })
+        v1 = employee.version_id
+        v2 = employee.create_version({
+            'date_version': '2026-06-01',
+            'contract_date_start': '2026-06-01',
+            'contract_date_end': '2026-08-31'
+        })
+        v3 = employee.create_version({
+            'date_version': '2026-09-01',
+            'contract_date_start': '2026-09-01',
+        })
+        v1.write({'contract_date_end': '2026-10-01'})
+        self.assertEqual(v2.contract_date_end, v1.contract_date_end)
+        self.assertEqual(v2.contract_date_start, v1.contract_date_start)
+        self.assertEqual(v3.contract_date_end, v1.contract_date_end)
+        self.assertEqual(v3.contract_date_start, v1.contract_date_start)     
+
+    def test_extend_contract_date_end_versions(self):
+        """
+        Checks that when extending the contract date ends, following versions adjust their contract start and end dates.
+        Case 1: Version 1 and version 2 both have contracts starting on January 1st and ending on September 1st.
+        Version 2 contract start date is changed to june 1st -> Version 1 contract end date is changed to May 31st.
+        Case 2: Version 1 has a contract from January 1st to May 31st and Version 2 has a contract from June 1st to ->.
+        Version 1 contract end date is removed -> Version 2 contract start date = version 1 contract start date.
+        """
+        employee = self.env['hr.employee'].create({
+            'name': 'John Doe',
+            'date_version': '2026-01-01',
+            'contract_date_start': '2026-01-01',
+            'contract_date_end': '2026-09-01'
+        })
+        v1 = employee.version_id
+        v2 = employee.create_version({
+            'date_version': '2026-06-01',
+            'contract_date_start': '2026-01-01',
+            'contract_date_end': '2026-09-01'
+        })
+        v2.write({'contract_date_start': '2026-06-01'})
+        # Case 1
+        self.assertEqual(v1.contract_date_end, date(2026, 5, 31))
+        v2.write({'contract_date_end': False})
+        v1.write({'contract_date_end': False})
+        # Case 2
+        self.assertEqual(v1.contract_date_start, v2.contract_date_start)
+        self.assertEqual(v1.contract_date_end, v2.contract_date_end)
+        
+    def test_set_contract_date_end_before_start_of_version(self):
+        """
+        Checks that a validation error is raised when we try to set the contract start date of a version before the
+        date of the version itself.
+        """
+        employee = self.env['hr.employee'].create({
+            'name': 'John Doe',
+            'date_version': '2026-01-01',
+            'contract_date_start': '2026-01-01',
+        })
+        v2 = employee.create_version({
+            'date_version': '2026-06-01',
+            'contract_date_start': '2026-01-01',
+        })
+        with self.assertRaises(ValidationError):
+            v2.write({'contract_date_end': '2026-05-01'})
