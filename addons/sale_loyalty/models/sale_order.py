@@ -1660,8 +1660,19 @@ class SaleOrder(models.Model):
         coupon = False
         check_date = self._get_confirmed_tx_create_date()
 
+<<<<<<< 3b21a1521e73edb7999662aeca91a48f402c583b
         if rule in self.code_enabled_rule_ids:
             return {"error": self.env._("This promo code is already applied.")}
+||||||| 7f2ad7757afd3a1852ab40fb8f0aebc0720f724b
+        if rule in self.code_enabled_rule_ids:
+            return {"error": _("This promo code is already applied.")}
+=======
+        if (
+            rule in self.code_enabled_rule_ids
+            and program in self.order_line.filtered("is_reward_line").reward_id.program_id
+        ):
+            return {"error": _("This promo code is already applied.")}
+>>>>>>> 272c166cac086a09b16e0e5e75115c386a082dc4
 
         # No trigger was found from the code, try to find a coupon
         if not program:
