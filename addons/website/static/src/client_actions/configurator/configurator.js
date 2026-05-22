@@ -1,4 +1,12 @@
-import { reactive, useEnv, useExternalListener, useLayoutEffect, useRef, useState, useSubEnv } from "@web/owl2/utils";
+import {
+    reactive,
+    useEnv,
+    useExternalListener,
+    useLayoutEffect,
+    useRef,
+    useState,
+    useSubEnv,
+} from "@web/owl2/utils";
 import { browser } from "@web/core/browser/browser";
 const sessionStorage = browser.sessionStorage;
 import { AutoComplete } from "@web/core/autocomplete/autocomplete";
@@ -16,21 +24,17 @@ import { registry } from "@web/core/registry";
 import { rpc } from "@web/core/network/rpc";
 import { mixCssColors } from "@web/core/utils/colors";
 import { router } from "@web/core/browser/router";
-import {
-    Component,
-    markup,
-    onMounted,
-    onWillStart,
-} from "@odoo/owl";
+import { Component, markup, onMounted, onWillStart, onWillUnmount } from "@odoo/owl";
 import { standardActionServiceProps } from "@web/webclient/actions/action_service";
 import { fuzzyLevenshteinLookup } from "@web/core/utils/search";
 import { isBrowserSafari } from "@web/core/browser/feature_detection";
+import { CUSTOM_BG_COLOR_ATTRS, getCSSPalettes, PALETTE_NAMES } from "@website/utils/theme_presets";
 
 export const ROUTES = {
-    descriptionScreen: 2,
-    paletteSelectionScreen: 3,
+    descriptionScreen: 1,
+    paletteSelectionScreen: 2,
+    themeSelectionScreen: 3,
     featuresSelectionScreen: 4,
-    themeSelectionScreen: 5,
 };
 
 export const WEBSITE_TYPES = {
@@ -49,50 +53,8 @@ export const WEBSITE_PURPOSES = {
     5: { id: 5, label: _t("schedule appointments"), name: "schedule_appointments" },
 };
 
-export const PALETTE_NAMES = [
-    "default-light-1",
-    "default-light-2",
-    "default-light-4",
-    "default-light-3",
-    "default-light-5",
-    "default-24",
-    "default-light-7",
-    "default-light-6",
-    "default-light-11",
-    "default-light-14",
-    "default-light-8",
-    "default-6",
-    "default-7",
-    "default-8",
-    "default-9",
-    "default-23",
-    "default-25",
-    "default-12",
-    "default-14",
-    "default-22",
-    "default-15",
-    "default-16",
-    "default-17",
-    "default-light-10",
-    "default-19",
-    "default-20",
-    "default-5",
-    "default-4",
-    "default-light-9",
-    "default-2",
-    "default-light-13",
-    "default-27",
-    "default-light-12",
-    "default-1",
-    "default-28",
-    "default-21",
-];
-
-// Attributes for which background color should be retrieved
-// from CSS and added in each palette.
-export const CUSTOM_BG_COLOR_ATTRS = ["menu", "footer"];
-
-const MAX_NBR_DISPLAY_MAIN_THEMES = 3;
+const MAX_NBR_DISPLAY_MAIN_THEMES = 6;
+const DESKTOP_PREVIEW_WIDTH = 1440;
 
 /**
  * Returns a list of maximum "resultNbrMax" themes that depends on the wanted
@@ -102,15 +64,17 @@ const MAX_NBR_DISPLAY_MAIN_THEMES = 3;
  * @param {Object} state - The state that contains the wanted industry and color
  * palette.
  * @param {Number} resultNbrMax - The number of different wanted themes.
- * @returns {Promise<Array>} A list of objects that contains the different
- * theme names and their related text svgs (as result of a Promise). The length
- * of the list is at most 'resultNbrMax'.
+ * @returns {Promise<Array>} A list of theme suggestion objects. The length of
+ * the list is at most 'resultNbrMax'.
  */
 async function getRecommendedThemes(orm, state, resultNbrMax = MAX_NBR_DISPLAY_MAIN_THEMES) {
     return orm.call("website", "configurator_recommended_themes", [], {
         industry_id: state.selectedIndustry.id,
+        industry_name: state.selectedIndustry.label,
         palette: state.selectedPalette,
         result_nbr_max: resultNbrMax,
+        website_type: WEBSITE_TYPES[state.selectedType]?.name || "business",
+        positioning: state.selectedPositioning || state.formerSelectedPositioning || "",
     });
 }
 
@@ -123,22 +87,6 @@ export class SkipButton extends Component {
     static props = {
         skip: Function,
     };
-}
-
-export class WelcomeScreen extends Component {
-    static template = "website.Configurator.WelcomeScreen";
-    static components = { SkipButton };
-    static props = {
-        skip: Function,
-        navigate: Function,
-    };
-    setup() {
-        this.state = useStore();
-    }
-
-    goToDescription() {
-        this.props.navigate(ROUTES.descriptionScreen);
-    }
 }
 
 export class DescriptionScreen extends Component {
@@ -176,7 +124,7 @@ export class DescriptionScreen extends Component {
                     this.industrySelection.el.querySelector("input").focus();
                 }
                 if (selectedIndustry) {
-                    this.purposeSelectionRef.el.focus();
+                    this.purposeSelectionRef.el?.focus();
                 }
             },
             () => [this.state.selectedType, this.state.selectedIndustry]
@@ -186,19 +134,42 @@ export class DescriptionScreen extends Component {
     }
 
     onMounted() {
-        this.selectWebsitePurpose();
+        this.state.selectPositioning();
     }
-    /**
-     * Set the input's parent label value to automatically adapt input size
-     * and update the selected industry.
-     *
-     * @private
-     * @param {string} label
-     * @param {number} id
-     */
+
     _setSelectedIndustry(label, id) {
         this.state.selectIndustry(label, id);
-        this.checkDescriptionCompletion();
+        this.fetchPositionings(label);
+    }
+
+    async fetchPositionings(industryLabel) {
+        const fallback = [
+            "premium",
+            "affordable",
+            "professional",
+            "modern",
+            "community-focused",
+            "innovative",
+        ];
+        this.state.positionings = [];
+        this.state.selectedPositioning = undefined;
+        this.state.positioningsLoading = true;
+        try {
+            const prompt = `Design a website for my ${industryLabel} business with a _______ positioning. Return only a JSON array of 6 possibilities to fill in the blank.`;
+            const response = await rpc("/html_editor/generate_text", {
+                prompt,
+                conversation_history: [],
+            });
+            const match = response?.match(/\[[\s\S]*\]/);
+            const parsed = match && JSON.parse(match[0]);
+            this.state.positionings =
+                Array.isArray(parsed) && parsed.every((item) => typeof item === "string")
+                    ? parsed
+                    : fallback;
+        } catch {
+            this.state.positionings = fallback;
+        }
+        this.state.positioningsLoading = false;
     }
 
     _splitToSet(string) {
@@ -338,16 +309,14 @@ export class DescriptionScreen extends Component {
         this.checkDescriptionCompletion();
     }
 
-    selectWebsitePurpose(id) {
-        this.state.selectWebsitePurpose(id);
+    selectPositioning(positioning) {
+        this.state.selectPositioning(positioning);
         this.checkDescriptionCompletion();
     }
 
     checkDescriptionCompletion() {
-        const { selectedType, selectedPurpose, selectedIndustry } = this.state;
-        if (selectedType && selectedPurpose && selectedIndustry) {
-            // If the industry name is not known by the server, send it to the
-            // IAP server.
+        const { selectedType, selectedPositioning, selectedIndustry } = this.state;
+        if (selectedType && selectedPositioning && selectedIndustry) {
             if (selectedIndustry.id === -1) {
                 this.orm.call("website", "configurator_missing_industry", [], {
                     unknown_industry: selectedIndustry.label,
@@ -402,16 +371,114 @@ export class PaletteSelectionScreen extends Component {
         this.logoInputRef = useRef("logoSelectionInput");
         this.notification = useService("notification");
         this.orm = useService("orm");
+        this.hoverState = useState({ palette: null });
+        this.isDestroyed = false;
 
-        onMounted(() => {
+        onWillUnmount(() => {
+            this.isDestroyed = true;
+        });
+
+        onMounted(async () => {
             if (this.state.logo) {
                 this.updatePalettes();
             }
+            await this.fetchStyleRecommendation();
+            if (this.isDestroyed) {
+                return;
+            }
+            this.prefetchThemes();
         });
     }
 
+    async fetchStyleRecommendation() {
+        const { selectedIndustry, selectedType, selectedPositioning, formerSelectedPositioning } =
+            this.state;
+        const industry = selectedIndustry?.label || "general";
+        const type = WEBSITE_TYPES[selectedType]?.name || "business";
+        const positioning = selectedPositioning || formerSelectedPositioning || "";
+        const palettes = Object.values(this.state.palettes);
+        const catalog = {};
+        palettes.forEach((palette, idx) => {
+            catalog[idx] = {
+                palette: palette.name,
+                colors: {
+                    color1: palette.color1,
+                    color2: palette.color2,
+                    color3: palette.color3,
+                    color4: palette.color4,
+                    color5: palette.color5,
+                },
+            };
+        });
+        const prompt = `For a ${industry} ${type} business with a ${positioning} positioning, recommend a color palette from this catalog:
+${JSON.stringify(catalog, null, 2)}
+
+Return ONLY a JSON object with:
+- "id": the numeric ID from the catalog
+- "reason": a short sentence mentioning the business context, like: "For a family restaurant with a cozy positioning, I'd recommend warm colors to feel welcoming."`;
+        this.state.styleRecommendationLoading = true;
+        this.state.styleRecommendation = undefined;
+        try {
+            const response = await rpc("/html_editor/generate_text", {
+                prompt,
+                conversation_history: [],
+            });
+            if (this.isDestroyed) {
+                return;
+            }
+            const match = response?.match(/\{[\s\S]*\}/);
+            const parsed = match && JSON.parse(match[0]);
+            if (parsed) {
+                const palette = palettes[parsed.id];
+                if (parsed.reason) {
+                    this.state.styleRecommendation = parsed.reason;
+                }
+                this.state.styleRecommendationLoading = false;
+                if (palette) {
+                    this.state.aiRecommendedPalette = palette.name;
+                    this.state.selectPalette(palette.name);
+                }
+                return;
+            }
+        } catch {
+            // Silently fail — the user can still pick manually
+        }
+        if (this.isDestroyed) {
+            return;
+        }
+        this.state.styleRecommendationLoading = false;
+    }
+
+    async prefetchThemes() {
+        if (!this.state.themes.length) {
+            const themes = await getRecommendedThemes(this.orm, this.state);
+            if (themes.length) {
+                this.state.updateRecommendedThemes(themes);
+            }
+        }
+    }
+
+    get previewPalette() {
+        return (
+            this.hoverState.palette ||
+            this.state.selectedPalette ||
+            this.state.recommendedPalette ||
+            Object.values(this.state.palettes || {})[0] || {
+                color1: "#6EA8FE",
+                color2: "#474973",
+                color3: "#F0F2F5",
+                color4: "#FFFFFF",
+                color5: "#404264",
+            }
+        );
+    }
+
+    onPaletteCardHover(palette = null) {
+        this.hoverState.palette = palette;
+    }
+
     uploadLogo() {
-        this.logoInputRef.el.click();
+        this.logoInputRef.el?.click();
     }
 
     /**
@@ -422,7 +489,9 @@ export class PaletteSelectionScreen extends Component {
     async removeLogo(ev) {
         ev.stopPropagation();
         // Permit to trigger onChange even with the same file.
-        this.logoInputRef.el.value = "";
+        if (this.logoInputRef.el) {
+            this.logoInputRef.el.value = "";
+        }
         if (this.state.logoAttachmentId) {
             await this._removeAttachments([this.state.logoAttachmentId]);
         }
@@ -433,6 +502,9 @@ export class PaletteSelectionScreen extends Component {
 
     async changeLogo() {
         const logoSelectInput = this.logoInputRef.el;
+        if (!logoSelectInput) {
+            return;
+        }
         if (logoSelectInput.files.length === 1) {
             const previousLogoAttachmentId = this.state.logoAttachmentId;
             const file = logoSelectInput.files[0];
@@ -486,7 +558,14 @@ export class PaletteSelectionScreen extends Component {
 
     selectPalette(paletteName) {
         this.state.selectPalette(paletteName);
-        this.props.navigate(ROUTES.featuresSelectionScreen);
+        if (!this.state.themes.length) {
+            getRecommendedThemes(this.orm, this.state).then((themes) => {
+                if (themes.length) {
+                    this.state.updateRecommendedThemes(themes);
+                }
+            });
+        }
+        this.props.navigate(ROUTES.themeSelectionScreen);
     }
 
     /**
@@ -589,10 +668,11 @@ export class ApplyConfiguratorScreen extends Component {
                     // Here, the website service `goToWebsite` method is not
                     // used because the web client needs to be reloaded after
                     // the new modules have been installed.
+                    window.sessionStorage.setItem("website.first_configurator_edit", "1");
                     redirect(
                         `/odoo/action-website.website_preview?website_id=${encodeURIComponent(
                             resp.website_id
-                        )}`
+                        )}&enable_editor=1`
                     );
                 },
             });
@@ -607,8 +687,7 @@ export class ApplyConfiguratorScreen extends Component {
             selected_palette: selectedPalette,
             theme_name: themeName,
             website_purpose:
-                WEBSITE_PURPOSES[this.state.selectedPurpose || this.state.formerSelectedPurpose]
-                    .name,
+                this.state.selectedPositioning || this.state.formerSelectedPositioning || "general",
             website_type: WEBSITE_TYPES[this.state.selectedType].name,
             logo_attachment_id: this.state.logoAttachmentId,
         };
@@ -791,34 +870,19 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
         env.store["extraThemesLoaded"] = false;
         env.store["extraThemes"] = [];
         this.state = useState(env.store);
-        this.themeSVGPreviews = [
-            useRef("ThemePreview1"),
-            useRef("ThemePreview2"),
-            useRef("ThemePreview3"),
-        ];
-        this.extraThemesButtonRef = useRef("extraThemesButton");
-        this.extraThemeSVGPreviews = [];
-        for (let i = 0; i < this.maxNbrDisplayExtraThemes; i++) {
-            this.extraThemeSVGPreviews.push(useRef(`ExtraThemePreview${i}`));
-        }
-        onWillStart(async () => {
-            const themes = await getRecommendedThemes(this.orm, this.state);
-            if (!themes.length) {
-                await this.applyConfigurator("theme_default");
-            } else {
+        onMounted(async () => {
+            if (!this.state.themes.length) {
+                const themes = await getRecommendedThemes(this.orm, this.state);
+                if (!themes.length) {
+                    await this.applyConfigurator("theme_default");
+                    return;
+                }
                 this.state.updateRecommendedThemes(themes);
             }
+            this.scalePreviewIframes();
         });
 
-        onMounted(() => {
-            this.blockUiDuringImageLoading(this.state.themes, this.themeSVGPreviews);
-        });
-
-        useLayoutEffect(
-            () =>
-                this.blockUiDuringImageLoading(this.state.extraThemes, this.extraThemeSVGPreviews),
-            () => [this.state.extraThemes]
-        );
+        useExternalListener(window, "resize", () => this.scalePreviewIframes());
     }
 
     /**
@@ -834,52 +898,94 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
         );
     }
 
-    /**
-     * Transforms text svgs into svg elements and adds a loading effect that
-     * blocks the UI during the loading of the images inside those svg elements.
-     *
-     * @param {Array<Object>} themes - The text svgs.
-     * @param {Array} themeSVGPreviews - A reference to the svg elements.
-     */
-    blockUiDuringImageLoading(themes, themeSVGPreviews) {
-        if (!themes.length) {
-            // There is no svg to transform
+    scalePreviewIframes() {
+        for (const iframe of document.querySelectorAll(
+            ".o_theme_selection_screen .o_configurator_theme_preview_iframe"
+        )) {
+            this.scalePreviewIframe(iframe);
+        }
+    }
+
+    getThemePreviewUrl(theme) {
+        const previewUrl = new URL("/website/configurator/preview", browser.location.origin);
+        const palette = this.state.selectedPalette || {};
+        previewUrl.searchParams.set("preview_url", theme.preview_url);
+        previewUrl.searchParams.set("theme_name", theme.name);
+        previewUrl.searchParams.set("industry_id", this.state.selectedIndustry?.id || -1);
+        for (const colorName of ["color1", "color2", "color3", "color4", "color5"]) {
+            previewUrl.searchParams.set(colorName, palette[colorName] || "");
+        }
+        return previewUrl.toString();
+    }
+
+    getPreviewIframeContentSize(iframe) {
+        try {
+            const iframeWindow = iframe.contentWindow;
+            const iframeDocument = iframe.contentDocument;
+            const scrollingElement = iframeDocument?.scrollingElement;
+            const documentElement = iframeDocument?.documentElement;
+            const body = iframeDocument?.body;
+            if (!iframeWindow || !scrollingElement || !documentElement) {
+                return null;
+            }
+            return {
+                width: Math.max(
+                    DESKTOP_PREVIEW_WIDTH,
+                    iframeWindow.innerWidth,
+                    scrollingElement.scrollWidth,
+                    documentElement.scrollWidth,
+                    body?.scrollWidth || 0
+                ),
+                height: Math.max(
+                    scrollingElement.scrollHeight,
+                    documentElement.scrollHeight,
+                    body?.scrollHeight || 0,
+                    documentElement.offsetHeight,
+                    body?.offsetHeight || 0
+                ),
+            };
+        } catch {
+            return null;
+        }
+    }
+
+    scalePreviewIframe(iframe) {
+        if (!iframe) {
             return;
         }
-        const proms = [];
-        this.uiService.block({ delay: 700 });
-        themes.forEach((theme, idx) => {
-            const svgEl = new DOMParser().parseFromString(
-                theme.svg,
-                "image/svg+xml"
-            ).documentElement;
-            for (const imgEl of svgEl.querySelectorAll("image")) {
-                proms.push(
-                    new Promise((resolve, reject) => {
-                        imgEl.addEventListener(
-                            "load",
-                            () => {
-                                resolve(imgEl);
-                            },
-                            { once: true }
-                        );
-                        imgEl.addEventListener(
-                            "error",
-                            () => {
-                                reject(imgEl);
-                            },
-                            { once: true }
-                        );
-                    })
-                );
-            }
-            themeSVGPreviews[idx].el.appendChild(svgEl);
-        });
-        // When all the images inside the svgs are loaded then remove the
-        // loading effect.
-        Promise.allSettled(proms).then(() => {
-            this.uiService.unblock();
-        });
+
+        const previewContainer = iframe.parentElement;
+        const availableWidth = previewContainer.clientWidth;
+        const availableHeight = previewContainer.clientHeight;
+
+        if (!availableWidth || !availableHeight) {
+            return;
+        }
+
+        iframe.style.setProperty("width", `${DESKTOP_PREVIEW_WIDTH}px`, "important");
+        const contentSize = this.getPreviewIframeContentSize(iframe);
+        const iframeWidth = contentSize?.width || DESKTOP_PREVIEW_WIDTH;
+        const scale = Math.min(1, availableWidth / iframeWidth);
+        const fallbackContentHeight = (availableHeight * 2) / scale;
+        const iframeHeight = Math.ceil(contentSize?.height || fallbackContentHeight);
+        // `top` is animated in container pixels, so the distance must use the
+        // scaled iframe height, not the raw document height.
+        const scrollDistance = Math.max(0, iframeHeight * scale - availableHeight);
+
+        iframe.style.setProperty("width", `${iframeWidth}px`, "important");
+        iframe.style.setProperty("height", `${iframeHeight}px`, "important");
+        iframe.style.setProperty(
+            "--o-configurator-iframe-scroll-distance",
+            `${Math.floor(scrollDistance)}px`
+        );
+        iframe.style.setProperty("transform-origin", "top left");
+        iframe.style.setProperty("transform", `scale(${scale})`);
+        iframe.style.setProperty("flex", "0 0 auto", "important");
+    }
+
+    onPreviewIframeLoad(ev) {
+        const iframe = ev.currentTarget;
+        this.scalePreviewIframe(iframe);
     }
 
     async chooseTheme(themeName) {
@@ -901,10 +1007,6 @@ export class ThemeSelectionScreen extends ApplyConfiguratorScreen {
         );
         this.state.extraThemesLoaded = true;
         this.uiService.unblock();
-    }
-
-    getExtraThemeName(idx) {
-        return this.state.extraThemes.length > idx && this.state.extraThemes[idx].name;
     }
 }
 
@@ -1002,11 +1104,24 @@ export class Store {
         this.logoAttachmentId = attachmentId;
     }
 
+    selectPositioning(positioning) {
+        if (!positioning && this.selectedPositioning) {
+            this.formerSelectedPositioning = this.selectedPositioning;
+        }
+        this.selectedPositioning = positioning;
+    }
+
     selectPalette(paletteName) {
+        const prevPalette = this.selectedPalette;
         if (paletteName === "recommendedPalette") {
             this.selectedPalette = this.recommendedPalette;
         } else {
             this.selectedPalette = this.palettes[paletteName];
+        }
+        if (this.selectedPalette !== prevPalette) {
+            this.themes = [];
+            this.extraThemes = [];
+            this.extraThemesLoaded = false;
         }
     }
 
@@ -1050,7 +1165,6 @@ export function useStore() {
 
 export class Configurator extends Component {
     static components = {
-        WelcomeScreen,
         DescriptionScreen,
         PaletteSelectionScreen,
         FeaturesSelectionScreen,
@@ -1074,7 +1188,7 @@ export class Configurator extends Component {
             }
         });
 
-        const initialStep = router.current.step;
+        const initialStep = router.current.step || ROUTES.descriptionScreen;
         const store = reactive(new Store(), () => this.updateStorage(store));
 
         this.state = useState({
@@ -1132,7 +1246,7 @@ export class Configurator extends Component {
         } else if (this.state.currentStep === ROUTES.themeSelectionScreen) {
             return ThemeSelectionScreen;
         }
-        return WelcomeScreen;
+        return DescriptionScreen;
     }
 
     get componentProps() {
@@ -1173,33 +1287,17 @@ export class Configurator extends Component {
             hitCountOrder: index,
         }));
 
-        // Load palettes from the current CSS
-        const palettes = {};
         const style = window.getComputedStyle(document.documentElement);
-
-        PALETTE_NAMES.forEach((paletteName) => {
-            const palette = {
-                name: paletteName,
-            };
-            for (let j = 1; j <= 5; j += 1) {
-                palette[`color${j}`] = getCSSVariableValue(
-                    `o-palette-${paletteName}-o-color-${j}`,
-                    style
-                );
-            }
-            CUSTOM_BG_COLOR_ATTRS.forEach((attr) => {
-                palette[attr] = getCSSVariableValue(`o-palette-${paletteName}-${attr}-bg`, style);
-            });
-            palettes[paletteName] = palette;
-        });
+        const palettes = getCSSPalettes(style, PALETTE_NAMES, CUSTOM_BG_COLOR_ATTRS);
 
         const localState = JSON.parse(sessionStorage.getItem(this.storageItemName));
         if (localState) {
+            const storedState = localState;
             let themes = [];
-            if (localState.selectedIndustry && localState.selectedPalette) {
-                themes = await getRecommendedThemes(this.orm, localState);
+            if (storedState.selectedIndustry && storedState.selectedPalette) {
+                themes = await getRecommendedThemes(this.orm, storedState);
             }
-            return Object.assign(r, { ...localState, palettes, themes });
+            return Object.assign(r, { ...storedState, palettes, themes });
         }
 
         const features = {};
@@ -1225,9 +1323,16 @@ export class Configurator extends Component {
             selectedType: undefined,
             selectedPurpose: undefined,
             formerSelectedPurpose: undefined,
+            positionings: [],
+            positioningsLoading: false,
+            selectedPositioning: undefined,
+            formerSelectedPositioning: undefined,
             selectedIndustry: undefined,
             selectedPalette: undefined,
             recommendedPalette: undefined,
+            styleRecommendationLoading: false,
+            styleRecommendation: undefined,
+            aiRecommendedPalette: undefined,
             defaultColors: defaultColors,
             palettes: palettes,
             features: features,
@@ -1246,6 +1351,9 @@ export class Configurator extends Component {
             selectedPalette: state.selectedPalette,
             selectedPurpose: state.selectedPurpose,
             formerSelectedPurpose: state.formerSelectedPurpose,
+            positionings: state.positionings,
+            selectedPositioning: state.selectedPositioning,
+            formerSelectedPositioning: state.formerSelectedPositioning,
             selectedType: state.selectedType,
             recommendedPalette: state.recommendedPalette,
         });
