@@ -5,6 +5,7 @@ from requests import PreparedRequest, Response, Session
 from unittest.mock import patch
 from urllib.parse import parse_qs
 
+from odoo import Command
 from odoo.exceptions import UserError
 from odoo.tests.common import tagged
 from odoo.tools.misc import file_open
@@ -280,3 +281,45 @@ class TestPdpMessage(TestL10nFrPdpCommon, TestAccountMoveSendCommon):
             wizard.action_send_and_print()
             self.env.ref('account.ir_cron_account_move_send').method_direct_trigger()
         self.assertEqual(move_1.peppol_move_state, 'error')
+
+    def test_paid_lifecycle_payments_data(self):
+        move = self._create_french_invoice()
+        move.action_post()
+        payments_data = self.env['pdp.response.wizard']._get_payments_data(move)
+        self.assertEqual(payments_data, [
+            {'amount_changed': False, 'type_code': 'MEN', 'amount': '600.00', 'currency': 'EUR', 'tax_percent': '20.00'},
+            {'amount_changed': False, 'type_code': 'MEN', 'amount': '1085.00', 'currency': 'EUR', 'tax_percent': '8.50'},
+        ])
+
+    def test_paid_lifecycle_payments_data_epd(self):
+        epd_payment_term = self.env['account.payment.term'].create({
+            'name': "2/7 Net 30",
+            'note': "Payment terms: 30 Days, 10% Early Payment Discount under 7 days",
+            'early_discount': True,
+            'discount_percentage': 10,
+            'discount_days': 7,
+            'early_pay_discount_computation': 'mixed',
+            'line_ids': [Command.create({'value': 'percent', 'value_amount': 100.0, 'nb_days': 30})],
+        })
+        move = self._create_french_invoice(
+            date='2020-01-01',
+            invoice_date='2020-01-01',
+            invoice_payment_term_id=epd_payment_term.id,
+        )
+        move.action_post()
+
+        payments_data = self.env['pdp.response.wizard']._get_payments_data(move)
+        self.assertEqual(payments_data, [
+            {'amount_changed': False, 'type_code': 'MEN', 'amount': '540.00', 'currency': 'EUR', 'tax_percent': '20.00'},
+            {'amount_changed': False, 'type_code': 'MEN', 'amount': '976.50', 'currency': 'EUR', 'tax_percent': '8.50'},
+            {'amount_changed': False, 'type_code': 'ESC', 'amount': '60.00', 'currency': 'EUR', 'tax_percent': '20.00'},
+            {'amount_changed': False, 'type_code': 'ESC', 'amount': '108.50', 'currency': 'EUR', 'tax_percent': '8.50'},
+        ])
+
+    def test_paid_lifecycle_payments_data_forced_amount(self):
+        move = self._create_french_invoice()
+        move.action_post()
+        payments_data = self.env['pdp.response.wizard']._get_payments_data(move, forced_amount=500.0)
+        self.assertEqual(payments_data, [
+            {'amount_changed': False, 'type_code': 'MEN', 'amount': '500.00', 'currency': 'EUR'},
+        ])

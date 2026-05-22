@@ -49,6 +49,6 @@ class AccountPeppolResponse(models.Model):
             ('10', 'Report'),
         ],
     )
-    pdp_fully_paid = fields.Boolean(string="Fully Paid")
     pdp_issue_date = fields.Datetime(string="Issue Date")
     pdp_status_info = fields.Text(string="Status Info")
+    pdp_payment_info = fields.Json(string="Payment Info")

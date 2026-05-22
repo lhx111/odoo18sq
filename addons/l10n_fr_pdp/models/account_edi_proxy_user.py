@@ -67,8 +67,6 @@ PAYMENT_TYPE_CODES = MappingProxyType({
     'MEN': _lt("Amount collected (including tax)"),  # Montant encaissé (TTC)
 })
 
-FULLY_PAID_CODES = frozenset({'MPA', 'MEN'})
-
 
 class AccountEdiProxyClientUser(models.Model):
     _inherit = 'account_edi_proxy_client.user'
@@ -342,6 +340,7 @@ class AccountEdiProxyClientUser(models.Model):
                 'peppol_state': 'processing',
                 'move_id': move.id,
                 'pdp_status_info': "\n\n".join([self._format_status_info(status_info) for status_info in status_infos]),
+                'pdp_payment_info': additional_info.get('payments'),
                 'pdp_issue_date': issue_time,
                 'pdp_flow_number': '2',
             }
@@ -465,7 +464,7 @@ class AccountEdiProxyClientUser(models.Model):
             'pdp_status_info': '\n\n'.join([self._format_status_info(status, separator=Markup('\n')) for status in status_infos]),
             'pdp_issue_date': issue_date,
             'pdp_flow_number': flow_number,
-            'pdp_fully_paid': any(payment_info.get('type_code') in FULLY_PAID_CODES for status in status_infos for payment_info in status.get('payment_infos', []))
+            'pdp_payment_info': [payment_info for status in status_infos for payment_info in status.get('payment_infos', [])],
         })
         if content['state'] == 'done':
             if origin_ref_status_code:
@@ -506,9 +505,9 @@ class AccountEdiProxyClientUser(models.Model):
               'payment_infos': [
                   {
                       'type_code': pay_node.findtext("./ram:TypeCode", namespaces=CDAR_NSMAP),
-                      'value_amount': pay_node.findtext("./ram:ValueAmount", namespaces=CDAR_NSMAP),
-                      'value_amount_currency': n.get("currencyID") if (n := pay_node.find("./ram:ValueAmount", namespaces=CDAR_NSMAP)) is not None else None,
-                      'value_percent': pay_node.findtext("./ram:ValuePercent", namespaces=CDAR_NSMAP),
+                      'amount': pay_node.findtext("./ram:ValueAmount", namespaces=CDAR_NSMAP),
+                      'currency': n.get("currencyID") if (n := pay_node.find("./ram:ValueAmount", namespaces=CDAR_NSMAP)) is not None else None,
+                      'tax_percent': pay_node.findtext("./ram:ValuePercent", namespaces=CDAR_NSMAP),
                   }
                   for pay_node in node.findall("./ram:SpecifiedDocumentCharacteristic", namespaces=CDAR_NSMAP)
               ],
@@ -531,20 +530,20 @@ class AccountEdiProxyClientUser(models.Model):
     def _format_payment_info(self, info, separator='\n'):
         type_code = info.get('type_code')
         type_string = PAYMENT_TYPE_CODES.get(type_code)
-        value_amount = info.get('value_amount')
-        value_amount_currency = info.get('value_amount_currency')
-        value_percent = info.get('value_percent')
+        amount = info.get('amount')
+        currency = info.get('currency')
+        tax_percent = info.get('tax_percent')
 
         infos = []
         if type_code and type_string:
             infos.append(f"[{type_code}] {type_string}")
         elif type_code:
             infos.append(f"[{type_code}]")
-        if value_amount and value_percent:
+        if amount and tax_percent:
             infos.append(self.env._("%(amount)s %(currency_code)s (including %(tax_percent)s%% VAT)",
-                                    amount=value_amount, currency_code=value_amount_currency, tax_percent=value_percent))
-        elif value_amount:
-            infos.append(self.env._("%(amount)s %(currency_code)s", amount=value_amount, currency_code=value_amount_currency))
+                                    amount=amount, currency_code=currency, tax_percent=tax_percent))
+        elif amount:
+            infos.append(self.env._("%(amount)s %(currency_code)s", amount=amount, currency_code=currency))
 
         return separator.join(infos)
 

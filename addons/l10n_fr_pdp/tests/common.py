@@ -157,7 +157,7 @@ class TestL10nFrPdpCommon(TestUblCiiCommon, TestAccountMoveSendCommon):
     # ACCOUNTING HELPERS
     # -------------------------------------------------------------------------
 
-    def _create_french_invoice(self, move_type='out_invoice'):
+    def _create_french_invoice(self, move_type='out_invoice', **kwargs):
         tax_1 = self.env['account.chart.template'].ref('tva_acq_normale')
         tax_2 = self.env['account.chart.template'].ref('tva_acq_specifique')
         return self.env["account.move"].create({
@@ -183,6 +183,7 @@ class TestL10nFrPdpCommon(TestUblCiiCommon, TestAccountMoveSendCommon):
                     'tax_ids': [Command.set(tax_2.ids)],
                 }),
             ],
+            **kwargs,
         })
 
     @classmethod

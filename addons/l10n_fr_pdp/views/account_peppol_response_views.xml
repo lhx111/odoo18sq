@@ -10,6 +10,7 @@
                 <field name="pdp_flow_number"/>
                 <field name="pdp_issue_date"/>
                 <field name="pdp_status_info"/>
+                <field name="pdp_payment_info"/>
             </field>
         </field>
     </record>
