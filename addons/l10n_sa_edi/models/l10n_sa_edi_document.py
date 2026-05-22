@@ -16,7 +16,6 @@ L10N_SA_DOCUMENT_STATES = [
     ('accepted', "Accepted"),
     ('warning', "Accepted (warning(s))"),
     ('rejected', "Rejected"),
-    ('error', "Error"),
     ('unknown', "Unknown"),
 ]
 
@@ -37,26 +36,19 @@ class L10nSaEdiDocument(models.Model):
     state = fields.Selection(string="ZATCA State", readonly=True, selection=L10N_SA_DOCUMENT_STATES)
     message = fields.Html("ZATCA Errors/Warnings", translate=True, help="Detailed Errors/Warnings")
     content = fields.Binary(compute="_compute_content")
-    l10n_sa_edi_chain_head_id = fields.Many2one(
-        comodel_name='l10n_sa_edi.document',
-        string="ZATCA chain stopping document",
+    l10n_sa_invoice_hash = fields.Char(
+        string="ZATCA Invoice Hash",
         copy=False,
         readonly=True,
-        help="Technical field to know if the chain has been stopped by a previous invoice",
+        help="Hash of this invoice's XML content",
     )
     l10n_sa_chain_index = fields.Integer(
         string="ZATCA chain index", copy=False, readonly=True,
-        help="Invoice index in chain, set if and only if an in-chain XML was submitted and did not error",
+        help="Sequential invoice counter (ICV) assigned at invoice sent time for ZATCA hash chaining",
     )
-    l10n_sa_edi_log_ids = fields.One2many(comodel_name="l10n_sa_edi.log", inverse_name="l10n_sa_edi_document_id")
     company_id = fields.Many2one(comodel_name="res.company", required=True)
     journal_id = fields.Many2one(comodel_name="account.journal", required=True)
     account_move_id = fields.Many2one('account.move', compute='_compute_resource')
-
-    _unique_record = models.Constraint(
-        'unique(res_model, res_id)',
-        "Only one ZATCA document can be linked to a record!",
-    )
 
     def _l10n_sa_get_resource_field_mapping(self):
         return {
@@ -158,7 +150,7 @@ class L10nSaEdiDocument(models.Model):
         _set_content("//*[local-name()='SignedSignatureProperties']//*[local-name()='DigestValue']", public_key_hashing)
 
         prehash_content = etree.tostring(root)
-        invoice_hash = self.env['account.edi.xml.ubl_21.zatca']._l10n_sa_generate_invoice_xml_hash(prehash_content, 'digest')
+        invoice_hash = self.l10n_sa_invoice_hash or self.env['account.edi.xml.ubl_21.zatca']._l10n_sa_generate_invoice_xml_hash(prehash_content, 'digest')
 
         _set_content("//*[local-name()='SignatureValue']", signature)
         _set_content("//*[local-name()='X509Certificate']", der_cert.decode())
@@ -184,6 +176,7 @@ class L10nSaEdiDocument(models.Model):
         self.ensure_one()
         attachment = attachment or self.attachment_id
         vals_list = [{
+            'account_move_id': self.resource.id,
             'l10n_sa_edi_document_id': self.id,
             'state': self.state,
             'attachment_name': attachment.name,
@@ -194,7 +187,7 @@ class L10nSaEdiDocument(models.Model):
         if notify:
             notif_type = 'success'
             msg = self.env._('Document successfully accepted!')
-            if self.state in {'error', 'unknown', 'rejected'}:
+            if self.state in {'unknown', 'rejected'}:
                 notif_type = 'danger'
                 msg = self.env._('Document is blocked. Please check it and try again.')
 
@@ -291,7 +284,7 @@ class L10nSaEdiDocument(models.Model):
             return self._l10n_sa_apply_qr_code(signed_xml)
         return signed_xml
 
-    def _l10n_sa_export_zatca_invoice(self, xml_content=None):
+    def _l10n_sa_export_zatca_invoice(self, xml_content=None, presigned=False):
         """
         Generate a ZATCA compliant UBL file, make API calls to authenticate, sign and include QR Code and
         Cryptographic Stamp, then create an attachment with the final contents of the UBL file
@@ -310,25 +303,27 @@ class L10nSaEdiDocument(models.Model):
             }, unsigned_xml)
 
         certificate_sudo = self.env['certificate.certificate'].sudo().browse(certificate)
-
         # Apply Signature/QR code on the generated XML document
-        try:
-            signed_xml = self._l10n_sa_get_signed_xml(unsigned_xml, certificate_sudo)
-        except UserError:
-            _logger.warning(
-                "ZATCA_ERROR: ZATCA signing failed for %s=%s (id=%s, journal_id=%s, company_id=%s, api_mode=%s)",
-                self.res_model,
-                self.resource.display_name,
-                self.res_id,
-                self.journal_id.id,
-                self.company_id.id,
-                self.company_id.l10n_sa_api_mode,
-            )
-            return ({
-                'error': self.env._("Something went wrong. Please retry, and if that does not work, then onboard the journal again."),
-                'blocking_level': 'error',
-                'response': unsigned_xml,
-            }, unsigned_xml)
+        if presigned:
+            signed_xml = unsigned_xml
+        else:
+            try:
+                signed_xml = self._l10n_sa_get_signed_xml(unsigned_xml, certificate_sudo)
+            except UserError:
+                _logger.warning(
+                    "ZATCA_ERROR: ZATCA signing failed for %s=%s (id=%s, journal_id=%s, company_id=%s, api_mode=%s)",
+                    self.res_model,
+                    self.resource.display_name,
+                    self.res_id,
+                    self.journal_id.id,
+                    self.company_id.id,
+                    self.company_id.l10n_sa_api_mode,
+                )
+                return ({
+                    'error': self.env._("Something went wrong. Please retry, and if that does not work, then onboard the journal again."),
+                    'blocking_level': 'error',
+                    'response': unsigned_xml,
+                }, unsigned_xml)
 
         # Once the XML content has been generated and signed, we submit it to ZATCA
         return self._l10n_sa_submit_einvoice(signed_xml, PCSID_data), signed_xml
@@ -349,55 +344,27 @@ class L10nSaEdiDocument(models.Model):
             'mimetype': 'application/xml',
         })
 
-    def _l10n_sa_check_chain_prerequisites(self, notify):
-        """Check if chain head was sent successfuly and current document was not already successfuly sent"""
-        self.ensure_one()
-        chain_head = self._l10n_sa_get_chain_head()
-        if chain_head and chain_head != self and not chain_head._l10n_sa_is_in_chain():
-            # Chain integrity check: chain head must have been REALLY posted, and did not time out
-            # When a submission times out, we reset the chain index of the invoice to False, so it has to be submitted again
-            # According to ZATCA, if we end up submitting the same invoice more than once, they will directly reach out
-            # to the taxpayer for clarifications
-            self.l10n_sa_edi_chain_head_id = chain_head
-            self.state = 'error'
-            self.message = self.env._("Error: This invoice is blocked due to %s. Please check it.", chain_head.resource.name)
-            self._l10n_sa_create_log(notify)
-            return False
-
-        return True
-
     def _l10n_sa_handle_submission_error(self, response_data, xml_content, notify):
         # Check for submission errors
         title = subtitle = content = attachment = False
-
-        # Failed to receive a response from ZATCA
-        if response_data.get("excepted"):
+        if response_data.get('rejected'):
+            # ZATCA explicitly rejected, store XML for audit, hash already set at generation time
+            attachment = self._l10n_sa_generate_attachment(xml_content, True)
+            title = self.env._("Error: Invoice rejected by ZATCA")
+            subtitle = self.env._("Please check the details below and retry after addressing them:")
+            content = response_data['error']
+            self.state = 'rejected'
+        else:
+            # Unknown: timeout or no response, store XML so retry can resend exact same content
+            attachment = self._l10n_sa_generate_attachment(xml_content)
             title = self.env._("Warning: Unable to Retrieve a Response from ZATCA")
             subtitle = self.env._("Please check the details below:")
             content = response_data['error']
             self.state = 'unknown'
 
-        # Rejection Response
-        elif response_data.get('rejected'):
-            attachment = self._l10n_sa_generate_attachment(xml_content.encode(), True)
-            title = self.env._("Error: Invoice rejected by ZATCA")
-            subtitle = self.env._("Please check the details below and retry after addressing them:")
-            content = response_data['error']
-            self.state = 'rejected'
-            self.journal_id.l10n_sa_latest_submission_hash = self.env['account.edi.xml.ubl_21.zatca']._l10n_sa_generate_invoice_xml_hash(xml_content)
-            self.l10n_sa_chain_index = False
-            self.env['l10n_sa_edi.document'].search([('l10n_sa_edi_chain_head_id', '=', self.id)]).l10n_sa_edi_chain_head_id = False  # Reset invoices blocked by this since rejections aren't blocking
-
-        else:
-            # if there is an error, but no exception or rejection in the response
-            # then it is due to an internal error raised.
-            title = self.env._("Error: Something went wrong when sending to ZATCA")
-            subtitle = self.env._("Please check the details below and retry after addressing them:")
-            content = response_data['error']
-            self.state = 'unknown'
-
+        self.attachment_id = attachment
         self.message = f"{title or ''}\n{subtitle or ''}\n{content or ''}\n"
-        self._l10n_sa_create_log(notify, attachment)
+        self._l10n_sa_create_log(notify)
 
     def _l10n_sa_handle_submission_success(self, response_data, submitted_xml, notify):
         # Once submission is done with no errors, check submission status
@@ -445,8 +412,6 @@ class L10nSaEdiDocument(models.Model):
             self.message = self.env._("Success: Invoice accepted by ZATCA")
             self.state = 'accepted'
 
-        self.env['l10n_sa_edi.document'].search([('l10n_sa_edi_chain_head_id', '=', self.id)]).l10n_sa_edi_chain_head_id = False  # Reset invoices blocked by this invoice
-        self.journal_id.l10n_sa_latest_submission_hash = self.env['account.edi.xml.ubl_21.zatca']._l10n_sa_generate_invoice_xml_hash(cleared_xml.encode())
         self.attachment_id = self._l10n_sa_generate_attachment(cleared_xml.encode())
         self._l10n_sa_create_log(notify)
 
@@ -459,30 +424,16 @@ class L10nSaEdiDocument(models.Model):
             self.resource.lock_for_update()
         except LockError:
             raise UserError(self.env._('This document is being processed already.'))
-
-        if not self._l10n_sa_check_chain_prerequisites(notify):
-            return
-
-        if not self.l10n_sa_chain_index:
+        # Unknown retry — resend exact stored signed XML, ICV and hash
+        if self.state == 'unknown' and self.attachment_id:
+            response_data, submitted_xml = self._l10n_sa_export_zatca_invoice(self.attachment_id.raw, presigned=True)
+        else:
+            # Fresh invoice (to_send) — assign new ICV, generate XML, store hash
             self.l10n_sa_chain_index = self.journal_id._l10n_sa_edi_get_next_chain_index()
+            xml_content = self.resource._l10n_sa_generate_unsigned_data()
+            response_data, submitted_xml = self._l10n_sa_export_zatca_invoice(xml_content)
 
-        # Generate XML, sign it, then submit it to ZATCA
-        xml_content = self.resource._l10n_sa_generate_unsigned_data()
-        response_data, submitted_xml = self._l10n_sa_export_zatca_invoice(xml_content)
-
-        # Check for submission errors
-        self._l10n_sa_handle_submission_error(response_data, xml_content, notify) if response_data.get('error') else self._l10n_sa_handle_submission_success(response_data, submitted_xml, notify)
-
-    def _l10n_sa_get_chain_head(self):
-        self.ensure_one()
-        return self.journal_id._l10n_sa_get_last_posted_doc()
-
-    def _l10n_sa_is_in_chain(self):
-        """
-        If the invoice was successfully posted and confirmed by the government, then this would return True.
-        If the invoice timed out then its edi_document will not be in the 'accepted' or 'warning' states.
-        """
-        return all(record.state in ['accepted', 'warning'] for record in self)
+        self._l10n_sa_handle_submission_error(response_data, submitted_xml, notify) if response_data.get('error') else self._l10n_sa_handle_submission_success(response_data, submitted_xml, notify)
 
     @api.model
     def _l10n_sa_get_qr_code_encoding(self, tag, field, int_length=1):
@@ -515,11 +466,9 @@ class L10nSaEdiDocument(models.Model):
         invoice_date = xpath_ns('//cbc:IssueDate')
         invoice_time = xpath_ns('//cbc:IssueTime')
         invoice_datetime = datetime.strptime(invoice_date + ' ' + invoice_time, '%Y-%m-%d %H:%M:%S')
-
         if invoice_datetime and company_id.vat and certificate and signature:
             prehash_content = etree.tostring(root)
-            invoice_hash = edi_format._l10n_sa_generate_invoice_xml_hash(prehash_content, 'digest')
-
+            invoice_hash = self.l10n_sa_invoice_hash or edi_format._l10n_sa_generate_invoice_xml_hash(prehash_content, 'digest')
             amount_total = float(xpath_ns('//cbc:PayableAmount'))
             amount_tax = float(xpath_ns('//cac:TaxTotal/cbc:TaxAmount'))
             seller_name_enc = self._l10n_sa_get_qr_code_encoding(1, company_id.display_name.encode())
