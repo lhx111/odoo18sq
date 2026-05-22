@@ -349,17 +349,18 @@ class HrEmployee(models.Model):
     def _get_user_m2o_to_empty_on_archived_employees(self):
         return super()._get_user_m2o_to_empty_on_archived_employees() + ['leave_manager_id']
 
-    def action_time_off_dashboard(self):
-        return {
-            'name': _('Time Off Dashboard'),
-            'type': 'ir.actions.act_window',
-            'res_model': 'hr.leave',
-            'views': [[self.env.ref('hr_holidays.hr_leave_employee_view_dashboard').id, 'calendar']],
-            'domain': [('employee_id', 'in', self.ids)],
+    def action_time_off_employee(self):
+        self.ensure_one()
+        action = self.env["ir.actions.actions"]._for_xml_id("hr_holidays.action_view_hr_leave_employee")
+        action.update({
+            'domain': [('employee_id', '=', self.id)],
             'context': {
-                'employee_id': self.ids,
+                'search_default_filter_date_from': 1,
+                'search_default_group_date_from': 1,
+                'default_employee_id': self.id,
             },
-        }
+        })
+        return action
 
     def get_mandatory_days(self, start_date, end_date):
         all_days = {}
