@@ -3492,8 +3492,16 @@ class AccountMove(models.Model):
         def has_non_deductible_lines(move):
             return (
                 move.state == 'draft'
+<<<<<<< ccf825beb7a225291a38bdff638d2f797ee369a6
                 and move.is_purchase_document()
                 and any(move.line_ids.filtered(lambda line: line.display_type == 'product' and line.deductible_percentage < 1))
+||||||| 6f6aa962c36975f90a78b7fe4263f6e7ab171997
+                and move.is_purchase_document()
+                and any(move.line_ids.filtered(lambda line: line.display_type == 'product' and line.deductible_amount < 100))
+=======
+                and move.is_purchase_document(include_receipts=True)
+                and any(move.line_ids.filtered(lambda line: line.display_type == 'product' and line.deductible_amount < 100))
+>>>>>>> cff401c602df721dcf7573de1e413d42cf3fa1cf
             )
 
         # Collect data to avoid recomputing value unecessarily

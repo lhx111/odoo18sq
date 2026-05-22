@@ -1781,7 +1781,13 @@ class AccountMoveLine(models.Model):
     @api.constrains('deductible_percentage')
     def _constrains_deductible_percentage(self):
         for line in self:
+<<<<<<< ccf825beb7a225291a38bdff638d2f797ee369a6
             if not line.move_id.is_purchase_document() and float_compare(line.deductible_percentage, 1, precision_digits=4):
+||||||| 6f6aa962c36975f90a78b7fe4263f6e7ab171997
+            if not line.move_id.is_purchase_document() and float_compare(line.deductible_amount, 100, precision_digits=2):
+=======
+            if not line.move_id.is_purchase_document(include_receipts=True) and float_compare(line.deductible_amount, 100, precision_digits=2):
+>>>>>>> cff401c602df721dcf7573de1e413d42cf3fa1cf
                 raise ValidationError(_("Only vendor bills allow for deductibility of product/services."))
             if line.deductible_percentage < 0 or line.deductible_percentage > 1:
                 raise ValidationError(_("The deductibility percentage must be between 0% and 100%"))
