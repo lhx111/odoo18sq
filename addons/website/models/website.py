@@ -1361,23 +1361,27 @@ class Website(models.CachedModel):
     # ----------------------------------------------------------
 
     @api.model
-    def get_current_website(self, fallback=None):
-        """Get the current website id from the context.
+    def get_current_website(self, fallback: bool | None = None):
+        """Return the current website record, or an empty recordset.
 
-        First find the website from 'website_id' in the context.
-        The context value are automatically set set in env['ir.http']._match
-        and env['ir.http']._pre_dispatch
+        We look for the current website (or a good enough one) looking
+        at, in order:
 
-        If it's not found, and the fallback is not False, get 'host_id'.
+        1. The ``website_id`` context.
+        2. The ``host_id`` context or ``ir.http._get_host_id()`` (domain
+           lookup), if ``fallback`` is ``None`` or ``True``
+        3. The first installed website, if ``fallback`` is ``True``.
 
-        If the 'host_id' is not present in the context then check
-        the url directely on the current thread.
+        Otherwise, if the contexts are missing, or contain a bad id, and
+        we can't fallback further: it returns an empty recordset.
 
-        If the website is not found, and the fallback is True, then search the
-        first existing website.
-
-        :type fallback: bool
-        :return: website recordset
+        ==============  ==============  =============  =============
+        Lookup order    fallback=False  fallback=None  fallback=True
+        ==============  ==============  =============  =============
+        website_id      Yes             Yes            Yes
+        host_id         No              Yes            Yes
+        first website   No              No             Yes
+        ==============  ==============  =============  =============
         """
         existing_ids = self.get_all().ids
         if website_id := self.env.context.get('website_id'):
