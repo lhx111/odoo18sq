@@ -22,7 +22,7 @@ class AccountPayment(models.Model):
         copy=False,
         compute='_compute_check_number',
         inverse='_inverse_check_number',
-        init_column=lambda model: None,  # skip initialization OOM on large databases
+        default=False,  # prevent initialization
         help="The selected journal is configured to print check numbers. If your pre-printed check paper already has numbers "
              "or if the current numbering is wrong, you can change it in the journal configuration page.",
     )

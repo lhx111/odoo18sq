@@ -518,7 +518,7 @@ class AccountMove(models.Model):
         compute='_compute_preferred_payment_method_line_id',
         store=True,
         readonly=False,
-        init_column=lambda model: None,  # skip initialization
+        default=False,  # prevent initialization
     )
 
     # === Currency fields === #

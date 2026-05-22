@@ -14,7 +14,7 @@ class ProductTemplate(models.Model):
         return result
 
     can_be_expensed = fields.Boolean(string="Expenses", compute='_compute_can_be_expensed',
-        init_column=lambda model: None,  # skip initialization (False)
+        default=False,  # prevent initialization
         store=True, readonly=False, help="Specify whether the product can be selected in an expense.")
 
     @api.depends('type', 'purchase_ok')
