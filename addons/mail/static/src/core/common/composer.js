@@ -597,7 +597,12 @@ export class Composer extends Component {
             default_subtype_xmlid: this.props.type === "note" ? "mail.mt_note" : "mail.mt_comment",
             clicked_on_full_composer: true,
             body_contains_signature_only: !body || body.trim().length === 0,
+<<<<<<< b753fab9597a4168fdef677e0f91411c80825763
             // Changed in 18.2+: finally get rid of autofollow, following should be done manually
+||||||| 5538132d9d14c4cc5031fc50ac0388ad2ab0fc92
+=======
+            is_thread_composer: true,
+>>>>>>> 91f2c33ea2b89f7ec0e987cb8ec61c09f3cf314e
         };
         const action = {
             name: this.props.type === "note" ? _t("Log note") : _t("Compose Email"),
