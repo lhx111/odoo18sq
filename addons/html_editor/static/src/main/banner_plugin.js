@@ -185,7 +185,17 @@ export class BannerPlugin extends Plugin {
         const baseContainerHtml = baseContainer.outerHTML;
         const bannerElement = parseHTML(
             this.document,
+<<<<<<< ccf825beb7a225291a38bdff638d2f797ee369a6
             `<div class="${bannerClasses}" data-oe-role="status">
+||||||| ed0d1bd21131920cb9c7b2ae69d7baedc2818e85
+            `<div class="${containerClass}o_editor_banner user-select-none o-contenteditable-false ${
+                emoji ? "lh-1 " : ""
+            }d-flex align-items-center alert alert-${alertClass} pb-0 pt-3" data-oe-role="status">
+=======
+            `<div class="${containerClass}o_editor_banner user-select-none o-contenteditable-false ${
+                emoji ? "lh-1 " : ""
+            }d-flex align-items-center alert alert-${alertClass} pb-0 pt-3 ps-3 pe-3" data-oe-role="status">
+>>>>>>> 35109f135345655cd5437d4cf5ffb5c10a242776
                 ${emojiHtml}
                 <div class="${bannerContentClasses}">
                     ${baseContainerHtml}
