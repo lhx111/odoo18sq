@@ -78,7 +78,7 @@ class HrExportWorkEntries(models.TransientModel):
 
     def _generate_export_filename(self):
         now = datetime.now()
-        formatted_time = ('_').join([str(now.day), str(now.month), str(now.year)])
+        formatted_time = format_date(self.env, now).replace('/', '_').replace('.', '_')
         return self.env._('workentries_') + formatted_time
 
     def _get_columns(self, company):
@@ -91,7 +91,7 @@ class HrExportWorkEntries(models.TransientModel):
             (self.env._('External Code'), lambda args: args['we_collection']['work_entries'][0]['work_entry_type_id']['external_code'] or ''),
             (self.env._('Employee Name'), lambda args: args['employee_id'].name),
             (self.env._('Employee Ext. Code'), lambda args: args['employee_id'].external_code or ''),
-            (self.env._('Duration'), lambda args: str(int(args['we_collection']['duration'] // 60))),
+            (self.env._('Duration'), lambda args: str(round(int(args['we_collection']['duration'] // 3600), 2))),
         ]
         return columns
 
@@ -103,9 +103,9 @@ class HrExportWorkEntries(models.TransientModel):
         The export's work entry lines are composed of a series of values. The part in {} is conditionally present
 
         work_entry.start_date;company.name;company.external_code;work_entry.code;work_entry.name;work_entry.external_code;employee.external_code;employee.name;work_entry.duration
-        DATE(DD/MM/YYYY);CHAR;INT;CHAR;CHAR;INT;CHAR;INT(MINUTES)
+        DATE(DEFAULT FORMAT);CHAR;INT;CHAR;CHAR;INT;CHAR;FLOAT(HOURS)
 
-        eg: 01/05/2026;YourCompany;3434;WORK100;Attendance;1212;5656;Mitchell Admin;0800
+        eg: 01/05/2026;YourCompany;3434;WORK100;Attendance;1212;5656;Mitchell Admin;8
         """
         columns = self._get_columns(company)
         args = {
@@ -134,11 +134,12 @@ class HrExportWorkEntries(models.TransientModel):
             period_stop=period_stop,
         )
         lines = [(5, 0, 0)]
-        for employee, contracts in contracts_by_employee.items():
+        for employee_id, contract_dict in contracts_by_employee.items():
+            contracts = self.env['hr.version'].browse([c.id for c in contract_dict.values()])
             work_entries_vals = contracts.generate_work_entries(period_start, period_stop)
             if work_entries_vals:
                 lines.append((0, 0, {
-                    'employee_id': employee.id,
+                    'employee_id': employee_id,
                     'version_ids': [(6, 0, contracts.ids)],
                 }))
         return lines
@@ -182,7 +183,7 @@ class HrExportEmployee(models.TransientModel):
     def _compute_version_ids(self):
         contracts_by_employee = self.export_id._get_contracts_by_employee(employee_ids=self.employee_id)
         for line in self:
-            line.version_ids = contracts_by_employee.get(line.employee_id)
+            line.version_ids = self.env['hr.version'].browse([c.id for c in contracts_by_employee.get(line.employee_id)])
 
     def _get_work_entries_by_day_and_code(self, limit_start=None, limit_stop=None):
         """ Group work entries by day and code.
