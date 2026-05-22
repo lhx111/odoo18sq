@@ -46,6 +46,7 @@ export class ImStatus extends Component {
     }
 
     get showTypingIndicator() {
+<<<<<<< dfd5070ffb01410b8399129ca46bd017d59551da
         return this.props.typing && this.props.member?.isTyping;
     }
 
@@ -88,5 +89,10 @@ export class ImStatus extends Component {
             default:
                 return "opacity-75";
         }
+||||||| b87af114ce86aa3db89cb0a91843d1680728d384
+        return this.props.withIsTyping && this.props.member?.isTyping;
+=======
+        return this.props.withIsTyping && this.props.member?.isTypingUi;
+>>>>>>> f3c44a05a49172a52c64d21651377dfa00a020f9
     }
 }
