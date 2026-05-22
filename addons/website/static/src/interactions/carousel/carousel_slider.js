@@ -35,6 +35,22 @@ export class CarouselSlider extends Interaction {
                 }
             },
         },
+        ":scope:not(.s_carousel_controllers_indicators_outside):has(.slide-link) :is(.carousel-indicators, .o_horizontal_controllers)":
+            {
+                "t-on-click": (ev) => {
+                    const activeSlideLinkEl = this.el.querySelector(
+                        ".carousel-item.active .slide-link"
+                    );
+                    if (
+                        ev.target.hasAttribute("data-bs-slide-to") ||
+                        ev.target.closest(".carousel-control-prev, .carousel-control-next") ||
+                        !activeSlideLinkEl
+                    ) {
+                        return;
+                    }
+                    activeSlideLinkEl.dispatchEvent(new ev.constructor(ev.type, ev));
+                },
+            },
     };
     carouselOptions = undefined;
     showClickableSlideLinks = true;
