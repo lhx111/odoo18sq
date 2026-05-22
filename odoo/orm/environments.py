@@ -301,7 +301,7 @@ class Environment(Mapping[str, "BaseModel"]):
 
         :returns: current user - sudoed
         :rtype: :class:`website record<~odoo.addons.base.models.website.Website>`"""
-        return self(su=True)['website'].browse(self.env.context.get('website_id') or False)
+        return self(su=True)['website'].browse(self.context.get('website_id') or False)
 
     @functools.cached_property
     def tz(self) -> tzinfo:
