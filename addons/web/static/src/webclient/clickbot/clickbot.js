@@ -21,6 +21,12 @@ const BLACKLISTED_MENUS = new Set([
     "pos_enterprise.menu_point_kitchen_display_root", // conditional menu that may leads to frontend
     "mail.menu_settings", // menu that leads to another App
 ]);
+
+const BLACKLISTED_FORM = new Set([
+    "mail.menu_channel", // list/kanban opens a channel not a form
+    "mail.discuss_channel_menu_settings", // list/kanban opens a channel not a form
+]);
+
 // If you change this selector, adapt Studio test "Studio icon matches the clickbot selector"
 const STUDIO_SYSTRAY_ICON_SELECTOR = ".o_web_studio_navbar_item:not(.o_disabled) i";
 
@@ -29,6 +35,9 @@ let calledRPC;
 let errorRPC;
 let actionCount;
 let env;
+let formviewTested;
+let menu;
+
 let disposeEffect = () => {};
 
 /**
@@ -183,8 +192,9 @@ async function waitForCondition(stopCondition) {
                 msg += ` * ${scheduleTasks} scheduled tasks\n`;
             }
             if (!stopCondition()) {
-                msg += ` * stopCondition: ${stopCondition.toString()}`;
+                msg += ` * stopCondition: ${stopCondition.toString()}\n`;
             }
+            msg += ` on testing menu: ${menu.name} (${menu.xmlid})`;
             throw new Error(msg);
         }
         await new Promise((resolve) => setTimeout(resolve, interval));
@@ -262,12 +272,101 @@ async function testFilters() {
 }
 
 /**
+ * Test the currently displayed view.
+ * @returns {Promise}
+ */
+async function testView() {
+    await testForm();
+    await testStudio();
+    await testFilters();
+}
+
+/**
+ * Test a form view record in list or kanban view
+ * @returns {Promise}
+ */
+
+async function testForm() {
+    if (formviewTested) {
+        return;
+    }
+    if (BLACKLISTED_FORM.has(menu.xmlid)) {
+        browser.console.log(`Skipping blacklisted form menu ${menu.name} (${menu.xmlid})`);
+        return;
+    }
+    const switchButton = document.querySelector(
+        "nav.o_cp_switch_buttons > button.o_switch_view.active"
+    );
+    if (!switchButton) {
+        return;
+    }
+    // Only way to get the viewType from the switchButton
+    const viewType = [...switchButton.classList]
+        .find((cls) => cls !== "o_switch_view" && cls.startsWith("o_"))
+        .slice(2);
+    if (!["list", "kanban"].includes(viewType)) {
+        return;
+    }
+    if (viewType === "list") {
+        if (document.querySelector("table.o_list_table.o_list_editable")) {
+            return;
+        }
+        const records = document.querySelector(".o_view_sample_data")
+            ? false
+            : Boolean(document.querySelectorAll(".o_data_row").length);
+        if (records) {
+            const row = document.querySelectorAll(".o_data_row")[0];
+            // Open the first record in the list
+            if (document.querySelector(".o_list_record_open_form_view")) {
+                await triggerClick(row.querySelector(".o_list_record_open_form_view"));
+            } else {
+                await triggerClick(row.querySelector(".o_data_cell"));
+            }
+            formviewTested = true;
+            await waitForCondition(() => document.querySelector(`.o_form_view`) !== null);
+
+            // FIXME:: Check why there is sometimes that we don't open the view !!!
+            if (document.querySelector(".o_back_button")) {
+                // Go back to the list
+                await triggerClick(document.querySelector(".o_back_button"));
+                await waitForCondition(() => document.querySelector(`.o_list_view`) !== null);
+            }
+        }
+    } else {
+        const records = document.querySelector(".o_view_sample_data")
+            ? false
+            : Boolean(
+                  document.querySelectorAll(".o_kanban_record:not(.o_kanban_ghost).cursor-pointer")
+                      .length
+              );
+        if (records) {
+            const card = document.querySelectorAll(
+                ".o_kanban_record:not(.o_kanban_ghost).cursor-pointer"
+            )[0];
+            formviewTested = true;
+            // Open the first record in the kanban
+            await triggerClick(card);
+            await waitForCondition(() => document.querySelector(`.o_form_view`) !== null);
+
+            // Mayube the click does nothing !!!
+            // FIXME: Check why there is sometimes that we don't open the view !!!
+            if (document.querySelector(".o_back_button")) {
+                // Go back to the kanban
+                await triggerClick(document.querySelector(".o_back_button"));
+                await waitForCondition(() => document.querySelector(`.o_kanban_view`) !== null);
+            }
+        }
+    }
+}
+/**
  * Orchestrate the test of views
  * This function finds the buttons that permit to switch views and orchestrate
  * the click on each of them
  * @returns {Promise}
  */
 async function testViews() {
+    formviewTested = false;
+    await testView();
     if (state.light === true) {
         return;
     }
@@ -292,8 +391,7 @@ async function testViews() {
         await waitForCondition(
             () => document.querySelector(`.o_switch_view.o_${viewType}.active`) !== null
         );
-        await testStudio();
-        await testFilters();
+        await testView();
     }
 }
 
@@ -303,7 +401,8 @@ async function testViews() {
  * @param {Object} menu menu object from env.services.menu
  * @returns {Promise}
  */
-async function testMenuItem(menu) {
+async function testMenuItem(_menu) {
+    menu = _menu;
     if (BLACKLISTED_MENUS.has(menu.xmlid)) {
         browser.console.log(`Skipping blacklisted menu ${menu.name} (${menu.xmlid})`);
         return;
@@ -329,8 +428,6 @@ async function testMenuItem(menu) {
                 "modal close button"
             );
         } else {
-            await testStudio();
-            await testFilters();
             await testViews();
         }
     } catch (err) {
