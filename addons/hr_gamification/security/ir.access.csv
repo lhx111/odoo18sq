@@ -1,0 +1,6 @@
+id,name,model_id,group_id/id,operation,domain
+challenge_officer,Challenge Officer,gamification.challenge,hr.group_hr_user,crud,
+challenge_line_officer,Challenge Line Officer,gamification.challenge.line,hr.group_hr_user,crud,
+badge_officer,Badge Officer,gamification.badge,hr.group_hr_user,crud,
+gamification_badge_user_access,User can access gamification badges,gamification.badge.user,base.group_user,crud,
+goal_gamification_hr_user_visibility,HR Officer can see any goal,gamification.goal,hr.group_hr_user,ru,
