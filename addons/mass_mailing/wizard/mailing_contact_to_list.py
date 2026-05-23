@@ -1,17 +1,22 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo import fields, models
+from odoo.exceptions import UserError
 
 
 class MailingContactToList(models.TransientModel):
     _name = 'mailing.contact.to.list'
-    _description = "Add Contacts to Mailing List"
+    _description = "Add (Mailing) Contacts to Mailing List"
 
-    contact_ids = fields.Many2many('mailing.contact', string='Contacts')
+    contact_ids = fields.Many2many('mailing.contact', string='Mailing Contacts')
+    partner_ids = fields.Many2many('res.partner', string='Contacts')
     mailing_list_id = fields.Many2one('mailing.list', string='Mailing List', required=True)
 
-    def action_add_contacts(self):
-        """Simply add contacts to the mailing list and go to the list."""
+    def action_add_mailing_contacts(self):
+        """Add mailing contacts to the mailing list and go to the list."""
+        if self.partner_ids:
+            raise UserError(self.env._('Use action_add_contacts to add Contacts.'))
+
         self._add_contacts_to_mailing_list()
 
         action = self.env['ir.actions.actions']._for_xml_id('mass_mailing.action_view_mass_mailing_lists')
@@ -22,10 +27,49 @@ class MailingContactToList(models.TransientModel):
         })
         return action
 
+    def action_add_contacts(self):
+        """Add contacts to the mailing list and notify."""
+        if self.contact_ids:
+            raise UserError(self.env._('Use action_add_mailing_contacts to add Mailing Contacts.'))
+        self.contact_ids = self.env['mailing.contact']._from_partners(self.partner_ids)
+        nb_subscribed, nb_opt_out = self._add_contacts_to_mailing_list()
+        notification_type, message = 'info', ''
+        if nb_subscribed:
+            notification_type = 'success'
+            message = (
+                self.env._("%(count)s Contacts added to your lists!", count=nb_subscribed)
+                if len(self.contact_ids) > 1
+                else self.env._("Contact added to your lists!")
+            )
+        if nb_ignored := (len(self.contact_ids) - nb_subscribed):
+            if nb_ignored - nb_opt_out:
+                message += (
+                    self.env._("\n\n%(count)s Contacts already subscribed.", count=nb_ignored - nb_opt_out)
+                    if len(self.contact_ids) > 1
+                    else self.env._("Contact already subscribed.")
+                )
+            if nb_opt_out:
+                message += (
+                    self.env._("\n\n%(count)s Contacts ignored (already opted out).", count=nb_opt_out)
+                    if len(self.contact_ids) > 1
+                    else self.env._("Contact already opted out.")
+                )
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'type': notification_type,
+                'message': message,
+                'sticky': False,
+                'next': {'type': 'ir.actions.act_window_close'}
+            }
+        }
+
     def _add_contacts_to_mailing_list(self):
         self.ensure_one()
-
-        contacts_to_add = self.contact_ids.filtered(lambda c: c not in self.mailing_list_id.contact_ids)
+        contacts_with_subscriptions = self.contact_ids.filtered(lambda c: c in self.mailing_list_id.contact_ids)
+        contacts_opted_out = contacts_with_subscriptions.filtered('opt_out')
+        contacts_to_add = self.contact_ids - contacts_with_subscriptions
         self.mailing_list_id.write({
             'subscription_ids': [
                 (0, 0, {
@@ -34,3 +78,4 @@ class MailingContactToList(models.TransientModel):
                 }) for contact in contacts_to_add
             ]
         })
+        return len(contacts_to_add), len(contacts_opted_out)

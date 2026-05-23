@@ -4,6 +4,8 @@
 import datetime
 import random
 import re
+from contextlib import nullcontext
+
 import werkzeug
 
 from unittest.mock import patch
@@ -12,6 +14,7 @@ from odoo.tools import email_normalize, mail
 from odoo.addons.link_tracker.tests.common import MockLinkTracker
 from odoo.addons.mail.tests.common import MailCase, MailCommon, mail_new_test_user
 from odoo.sql_db import Cursor
+from odoo.tests import RecordCapturer, TransactionCase
 
 
 class MassMailCase(MailCase, MockLinkTracker):
@@ -440,3 +443,34 @@ class MassMailCommon(MailCommon, MassMailCase):
         cls.email_reply_to = 'MyCompany SomehowAlias <test.alias@test.mycompany.com>'
 
         cls.env.flush_all()
+
+
+class ContactFromPartnerCommon(TransactionCase):
+
+    def _assert_new_contacts(self, partners, contacts=None, query_count=None, msg=None):
+        contacts = contacts or self.env['mailing.contact']
+        new_contacts, result = self._capture_from_partners(contacts, partners, query_count)
+        if contacts:
+            self.assertFalse(contacts.partner_id)
+            self.assertNotIn(result, contacts)
+        self.assertEqual(new_contacts, result, msg=msg)
+        self.assertRecordValues(result, [{'partner_id': partner.id} for partner in partners])
+        return new_contacts
+
+    def _assert_no_new_contact(self, partners, contacts, query_count=None, msg=None):
+        new_contacts, result = self._capture_from_partners(contacts, partners, query_count)
+        self.assertEqual(result, contacts, msg=msg)  # does not check order but allows custom msg
+        self.assertFalse(new_contacts)
+        self.assertRecordValues(
+            result,
+            [{'id': contact.id, 'partner_id': partner.id} for contact, partner in zip(contacts, partners)]
+        )
+
+    def _capture_from_partners(self, contacts, partners, query_count):
+        assert_query = self.assertQueryCount if query_count else lambda _: nullcontext()
+        if query_count:
+            partners.invalidate_recordset()
+            contacts.invalidate_recordset()
+        with RecordCapturer(self.env['mailing.contact']) as capture, assert_query(query_count):
+            result = self.env['mailing.contact']._from_partners(partners)
+        return capture.records, result

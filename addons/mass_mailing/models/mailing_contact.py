@@ -7,6 +7,8 @@ from odoo import _, api, fields, models, tools
 from odoo.exceptions import UserError
 from odoo.fields import Domain
 
+MAX_FROM_PARTNERS = 100
+
 
 class MailingContact(models.Model):
     """Model of a contact. This model is different from the partner model
@@ -49,6 +51,13 @@ class MailingContact(models.Model):
         compute='_compute_opt_out', search='_search_opt_out',
         help='Opt out flag for a specific mailing list. '
              'This field should not be used in a view without a unique and active mailing list context.')
+
+    partner_id = fields.Many2one('res.partner', string='Contact')
+
+    _partner_id_unique = models.Constraint(
+        'unique(partner_id)',
+        'A record for this partner already exists',
+    )
 
     @api.model
     def fields_get(self, allfields=None, attributes=None):
@@ -203,3 +212,82 @@ class MailingContact(models.Model):
         """ Return whether the contact names are populated as first and last name or as a single field (name). """
         view = self.env.ref("mass_mailing.mailing_contact_view_tree_split_name", raise_if_not_found=False)
         return view and view.sudo().active
+
+    @api.model
+    def _from_partners(self, partners):
+        """Return existing or new contacts matching the given partners.
+
+        Existing records are only matched if there is sufficient information
+        to match and no counterargument to not match. For example, records
+        will not be matched if:
+        * they only have a common name (no email or extension-provided criterion)
+        * multiple partners have the same email address, none can be matched
+          with an existing contact.
+        * multiple contacts have the same email address
+        * a contact and partner match on one criterion but not another.
+          For example, with mass mailing sms, same email but different phone number.
+        """
+        contacts = partners.mailing_contact_id
+        partners_to_match = partners - contacts.partner_id
+        if len(partners_to_match) > MAX_FROM_PARTNERS:
+            raise UserError(self.env._("Woo, that's too many at once for me!"))
+
+        match_fields = self._from_partners_get_match_unique_fields()
+        partners_to_find, values_per_field = self._from_partners_filter_unique_values(partners_to_match, match_fields)
+
+        if partners_to_find:
+            values_domain = Domain.OR(
+                Domain(field_name, 'in', values) for field_name, values in values_per_field.items())
+            partners_domain = Domain('id', 'not in', partners_to_find.ids) & values_domain
+            conflicting_partners = self.env['res.partner'].search_fetch(partners_domain, match_fields)
+            values_domain = Domain.OR(
+                Domain(field_name, 'in', values - set(conflicting_partners.mapped(field_name)))
+                for field_name, values in values_per_field.items()
+            )
+            contacts_domain = Domain('partner_id', '=', False) & values_domain
+            candidate_contacts = self.env['mailing.contact'].search_fetch(contacts_domain, match_fields)
+
+            for contact in self._from_partners_filter_unique_values(candidate_contacts, match_fields)[0]:
+                for partner in partners_to_find:
+                    set_on_both = ((contact[f], partner[f]) for f in match_fields if contact[f] and partner[f])
+                    if set_on_both and all(contact_val == partner_val for contact_val, partner_val in set_on_both):
+                        contact.partner_id = partner
+                        contacts |= contact
+                        partners_to_find -= partner
+                        break
+
+        if partners_to_create := (partners_to_match - contacts.partner_id):
+            contacts |= self.create([self._from_partners_get_create_vals(partner) for partner in partners_to_create])
+
+        partners_map = contacts.grouped('partner_id')
+        return self.browse().concat(partners_map[partner] for partner in partners)
+
+    @api.model
+    def _from_partners_get_create_vals(self, partner):
+        return {
+            'name': partner.name,
+            'email': partner.email,
+            'email_normalized': partner.email_normalized,
+            'partner_id': partner.id,
+            'company_name': partner.parent_id.name,
+            'country_id': partner.country_id.id or partner.parent_id.country_id.id,
+            'tag_ids': partner.category_id,
+        }
+
+    @api.model
+    def _from_partners_get_match_unique_fields(self):
+        return ['email_normalized']
+
+    @api.model
+    def _from_partners_filter_unique_values(self, records, field_names):
+        values_map = {field_name: set() for field_name in field_names}
+        if not records:
+            return records, values_map
+        remaining = records
+        for field_name in field_names:
+            for value, value_records in remaining.grouped(field_name).items():
+                if value and len(value_records) == 1:
+                    values_map[field_name].add(value)
+                elif value:
+                    remaining -= value_records
+        return remaining, values_map
