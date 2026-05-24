@@ -938,6 +938,10 @@ class ProductTemplate(models.Model):
             # write this attribute on every product to make sure we don't lose them
             single_value_lines = lines_without_no_variants.filtered(lambda ptal: len(ptal.product_template_value_ids._only_active()) == 1)
             if single_value_lines:
+                # Writing product_template_attribute_value_ids below invalidates
+                # price_extra, which triggers recompute of the stored lst_price
+                # and wipes user-set overrides. Snapshot and restore them.
+                lst_price_by_variant = {v.id: v.lst_price for v in all_variants}
                 for variant in all_variants:
                     combination = variant.product_template_attribute_value_ids | single_value_lines.product_template_value_ids._only_active()
                     # Do not add single value if the resulting combination would
@@ -949,6 +953,9 @@ class ProductTemplate(models.Model):
                         and variant.product_template_attribute_value_ids != combination
                     ):
                         variant.product_template_attribute_value_ids = combination
+                for variant in all_variants:
+                    if variant.lst_price != lst_price_by_variant[variant.id]:
+                        variant.lst_price = lst_price_by_variant[variant.id]
 
             # Set containing existing `product.template.attribute.value` combination
             existing_variants = {

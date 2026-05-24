@@ -306,6 +306,47 @@ class TestVariants(ProductVariantsCommon):
         variant.lst_price = 500
         self.assertEqual(variant._get_attributes_extra_price(), 480)
 
+    def test_manual_lst_price_preserved_on_single_value_attribute(self):
+        """Adding a single-value attribute to a template with existing variants
+        must not reset manually-set lst_price on those variants.
+        """
+        template = self.env['product.template'].create({
+            'name': 'Cable',
+            'list_price': 1.0,
+            'attribute_line_ids': [Command.create({
+                'attribute_id': self.size_attribute.id,
+                'value_ids': [Command.set([
+                    self.size_attribute_s.id,
+                    self.size_attribute_m.id,
+                    self.size_attribute_l.id,
+                ])],
+            })],
+        })
+        variants = template.product_variant_ids
+        self.assertEqual(len(variants), 3)
+        for variant, price in zip(variants, [10.0, 20.0, 30.0]):
+            variant.lst_price = price
+        variant_ids_before = set(variants.ids)
+        prices_before = {v.id: v.lst_price for v in variants}
+
+        brand_attribute = self.env['product.attribute'].create({
+            'name': 'Brand',
+            'value_ids': [Command.create({'name': 'Acme'})],
+        })
+        template.write({
+            'attribute_line_ids': [Command.create({
+                'attribute_id': brand_attribute.id,
+                'value_ids': [Command.set(brand_attribute.value_ids.ids)],
+            })],
+        })
+
+        variants_after = template.product_variant_ids
+        self.assertEqual(set(variants_after.ids), variant_ids_before)
+        self.assertDictEqual(
+            {v.id: v.lst_price for v in variants_after},
+            prices_before,
+        )
+
     @mute_logger('odoo.models.unlink')
     def test_archive_variant(self):
         template = self.env['product.template'].create({
