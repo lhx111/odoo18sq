@@ -661,7 +661,11 @@ class AccountMove(models.Model):
             if response.get('error'):
                 blocking_error = handle_download_bills_from_ksef_error(response['error'])
                 break
-            bill_data = self.l10n_pl_edi_get_ksef_bill_vals_from_xml(response['xml_content'])
+            try:
+                bill_data = self.l10n_pl_edi_get_ksef_bill_vals_from_xml(response['xml_content'])
+            except UserError as e:
+                _logger.warning("KSeF Sync skipped invoice %s due to parsing error: %s", invoice_nr, e)
+                continue
             bill_data['l10n_pl_edi_number'] = invoice_nr
             bills_to_create[invoice_nr] = {
                 'vals': bill_data,
