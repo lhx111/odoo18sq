@@ -44,7 +44,63 @@
                                 </a>
                             </li>
                         </t>
+<<<<<<< 11aac5da0c0644bec0c4685768037a62fac2de2c
                     </ul>
+||||||| 88987960ef8ef5d08d3f39be4db75659ada26564
+                    </h2>
+                    <t t-set="last_grade" t-value="partner.grade_id.id"/>
+                </t>
+                <div class="col-md-4 col-xl-3 col-12 mb-4">
+                    <div class="card h-100 text-decoration-none">
+                        <a class="text-decoration-none" t-attf-href="/partners/#{slug(partner)}?#{current_grade and 'grade_id=%s&amp;' % current_grade.id}#{current_country and 'country_id=%s' % current_country.id}" aria-label="Go to reseller">
+                            <div t-field="partner.image_1920"
+                                class="card-img-top border-bottom"
+                                t-options='{"widget": "image", "qweb_img_responsive": False, "class": "img img-fluid h-100 w-100 mw-100", "style": "max-height: 208px; min-height: 208px; object-fit: cover"}'
+                                />
+                            <div class="card-body">
+                                <h2 class="card-title m-0 h5-fs" t-attf-href="/partners/#{slug(partner)}?#{current_grade and 'grade_id=%s&amp;' % current_grade.id}#{current_country and 'country_id=%s' % current_country.id}" t-field="partner.display_name"/>
+                                <small id="o_wcrm_partners_address"/>
+                                <small class="o_wcrm_short_description text-muted overflow-hidden">
+                                    <b t-if="partner.implemented_partner_count">
+                                        <t t-if="partner.implemented_partner_count > 1" t-set='reflabel'>references</t>
+                                        <t t-else="" t-set='reflabel'>reference</t>
+                                        <t t-out="partner.implemented_partner_count"/> <t t-out='reflabel'/> » </b>
+                                    <span t-field="partner.website_short_description"/>
+                                </small>
+                                <small t-if="not partner.website_short_description" class="css_editable_mode_hidden text-muted fst-italic" groups="website.group_website_restricted_editor">
+                                    Edit to add a short description
+                                </small>
+                            </div>
+                        </a>
+                    </div>
+=======
+                    </h2>
+                    <t t-set="last_grade" t-value="partner.grade_id.id"/>
+                </t>
+                <div class="col-md-4 col-xl-3 col-12 mb-4">
+                    <div class="card h-100 text-decoration-none">
+                        <a class="text-decoration-none" t-attf-href="/partners/#{slug(partner)}?#{current_grade and 'grade_id=%s&amp;' % current_grade.id}#{current_country and 'country_id=%s' % current_country.id}" aria-label="Go to reseller">
+                            <div t-field="partner.image_1920"
+                                class="card-img-top border-bottom"
+                                t-options='{"widget": "image", "qweb_img_responsive": False, "class": "img img-fluid h-100 w-100 mw-100", "style": "max-height: 208px; min-height: 208px; object-fit: cover"}'
+                                />
+                            <div class="card-body">
+                                <h2 class="card-title m-0 h5-fs" t-attf-href="/partners/#{slug(partner)}?#{current_grade and 'grade_id=%s&amp;' % current_grade.id}#{current_country and 'country_id=%s' % current_country.id}" t-field="partner.display_name"/>
+                                <small id="o_wcrm_partners_address"/>
+                                <small class="o_wcrm_short_description text-muted overflow-hidden">
+                                    <b t-if="partner.implemented_partner_count">
+                                        <t t-if="partner.implemented_partner_count > 1" t-set='reflabel'>references</t>
+                                        <t t-else="" t-set='reflabel'>reference</t>
+                                        <t t-out="partner.implemented_partner_count"/> <t t-out='reflabel'/> » </b>
+                                    <span t-field="partner.website_short_description" placeholder="Edit to add a short description"/>
+                                </small>
+                                <small t-if="not partner.website_short_description" class="css_editable_mode_hidden text-muted fst-italic" groups="website.group_website_restricted_editor">
+                                    Edit to add a short description
+                                </small>
+                            </div>
+                        </a>
+                    </div>
+>>>>>>> 19fad9610d14bbbf19aafb26b7454d1118b9fee2
                 </div>
             </div>
         </div>
