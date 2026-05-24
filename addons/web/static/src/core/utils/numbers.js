@@ -231,7 +231,23 @@ export function formatFloat(value, options = {}) {
     if (options.digits && options.digits[1] !== undefined) {
         precision = options.digits[1];
     } else if (options.minDigits) {
+<<<<<<< 11aac5da0c0644bec0c4685768037a62fac2de2c
         precision = 6;
+||||||| 7178927b9bcf547595a4e4f5f8db08b72e26d98b
+        const intDigitsCount = (value !== 0) ? Math.floor(Math.log10(Math.abs(value))) + 1 : 1;
+        // We estimate the maximum decimal digits we can display without showing rounding errors,
+        // by substracting the number of integer digits to 15, as floats have 15-16 digits precision.
+        const maxDecDigits = Math.max(15 - intDigitsCount, 0);
+        // We display maximum 6 digits or the number of significant digits (if it's lower)
+        precision = Math.min(6, maxDecDigits);
+=======
+        const intDigitsCount = (value !== 0) ? Math.floor(Math.log10(Math.abs(value))) + 1 : 1;
+        // Within 15 digits, we have a float with no parasite digits.
+        // 14 is chosen here, as roundPrecision will add a digit when performing its computations.
+        const maxDecDigits = Math.max(14 - intDigitsCount, 0);
+        // We display maximum 6 digits or the number of significant digits (if it's lower)
+        precision = Math.min(6, maxDecDigits);
+>>>>>>> 5ccdb618a73f41778dd89d41c47187c8521f351f
     } else {
         precision = 2;
     }
