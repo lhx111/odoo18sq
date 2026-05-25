@@ -31,6 +31,7 @@ export const TABS = {
 
 const DEFAULT_SEQUENCE = 50;
 const sequence = (tab) => tab.sequence ?? DEFAULT_SEQUENCE;
+const ICON_SHAPES = ["rounded-circle", "rounded", "img-thumbnail", "shadow"];
 
 export class MediaDialog extends Component {
     static template = "html_editor.MediaDialog";
@@ -83,7 +84,7 @@ export class MediaDialog extends Component {
             },
             () => [this.selectedMedia[this.state.activeTab].length, this.state.isSaving]
         );
-         this.abortUploads = null;
+        this.abortUploads = null;
     }
 
     get initialActiveTab() {
@@ -123,7 +124,7 @@ export class MediaDialog extends Component {
                 selectMedia: (...args) =>
                     this.selectMedia(...args, tab.id, additionalProps.multiSelect),
                 save: this.save.bind(this),
-                setAbortUploadsCallback: (abortFunc) => this.abortUploads = abortFunc,
+                setAbortUploadsCallback: (abortFunc) => (this.abortUploads = abortFunc),
                 onAttachmentChange: this.props.onAttachmentChange,
                 errorMessages: (errorMessage) => (this.errorMessages[tab.id] = errorMessage),
                 modalRef: this.modalRef,
@@ -197,6 +198,12 @@ export class MediaDialog extends Component {
             selectedMedia,
             { orm: this.orm }
         );
+        const getMediaExtraClasses = (tabId) => {
+            if (tabId === TABS.ICONS.id && this.props.retainIconClasses) {
+                return [...ICON_SHAPES, ...this.tabs[tabId].Component.mediaExtraClasses];
+            }
+            return this.tabs[tabId].Component.mediaExtraClasses;
+        };
         elements.forEach((element) => {
             if (this.props.media) {
                 element.classList.add(...this.props.media.classList);
@@ -228,8 +235,7 @@ export class MediaDialog extends Component {
                 // Remove classes that do not also exist in the target type.
                 element.classList.remove(
                     ...extraClassesToRemove.filter((candidateName) => {
-                        for (const name of this.tabs[this.state.activeTab].Component
-                            .mediaExtraClasses) {
+                        for (const name of getMediaExtraClasses(this.state.activeTab)) {
                             if (typeof name === "string") {
                                 if (candidateName === name) {
                                     return false;
