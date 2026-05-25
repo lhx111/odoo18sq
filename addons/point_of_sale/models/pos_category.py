@@ -32,6 +32,7 @@ class PosCategory(models.Model):
     hour_until = fields.Float(string='Availability Until', default=24.0, help="The product will be available until this hour for online order and self order.")
     hour_after = fields.Float(string='Availability After', default=0.0, help="The product will be available after this hour for online order and self order.")
     pos_config_ids = fields.Many2many('pos.config', string='Linked PoS Configurations')
+    active = fields.Boolean(default=True)
 
     # During loading of data, the image is not loaded so we expose a lighter
     # field to determine whether a pos.category has an image or not.
@@ -62,6 +63,10 @@ class PosCategory(models.Model):
 
     @api.ondelete(at_uninstall=False)
     def _unlink_except_session_open(self):
+        self._check_active_pos_session()
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_linked_to_pos_config(self):
         for record in self:
             if record.pos_config_ids:
                 raise UserError(_('You cannot delete a category which is currently in use in a point of sale.'))
@@ -95,3 +100,23 @@ class PosCategory(models.Model):
             for pos_category, vals in zip(self, vals_list):
                 vals['name'] = _("%s (copy)", pos_category.name)
         return vals_list
+
+    def action_archive(self):
+        self._check_active_pos_session(action='archive')
+        return super().action_archive()
+
+    def _check_active_pos_session(self, action='delete'):
+        if self.is_used_in_active_pos_session():
+            raise UserError(_(
+                "You cannot %(action)s PoS categories that are used in an active Point of Sale session.\n"
+                "Close all related PoS sessions first and try again.",
+                action=action,
+            ))
+
+    def is_used_in_active_pos_session(self):
+        return self.env['pos.session'].sudo().search([
+            ('state', '!=', 'closed'),
+            '|',
+            ('config_id.iface_available_categ_ids', '=', False),
+            ('config_id.iface_available_categ_ids', 'in', self.ids),
+        ], limit=1)
