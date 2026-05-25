@@ -17955,6 +17955,64 @@ test(`Properties: selection`, async () => {
     expect.verifySteps(["web_save"]);
 });
 
+test(`Properties: grouped selection order`, async () => {
+    const selection = [
+        ["0000000000000001", "Charlie"],
+        ["0000000000000002", "beta"],
+        ["0000000000000003", "Alpha"],
+        ["0000000000000004", "delta"],
+    ];
+    const definition = {
+        type: "selection",
+        name: "property_selection",
+        string: "Property selection",
+        selection,
+    };
+    Bar._records[0].definitions = [definition];
+
+    // Mock property definition RPC used by RelationalModel._getPropertyDefinition
+    onRpc("get_property_definition", ({ args }) => ({
+        name: args[0],
+        propertyName: args[0].split(".").slice(1).join("."),
+        type: "selection",
+        selection,
+        comodel: "bar",
+    }));
+
+    // Simulate backend groups returned in technical UUID order.
+    const groupedValues = [
+        "0000000000000001",
+        "0000000000000002",
+        "0000000000000003",
+        "0000000000000004",
+    ];
+
+    onRpc("web_read_group", ({ kwargs }) => {
+        expect(kwargs.groupby).toEqual(["properties.property_selection"]);
+        return {
+            groups: groupedValues.map((value) => ({
+                __count: 1,
+                __extra_domain: [],
+                "properties.property_selection": value,
+            })),
+            length: groupedValues.length,
+        };
+    });
+
+    await mountView({
+        resModel: "foo",
+        type: "list",
+        arch: `
+            <list>
+                <field name="id"/>
+            </list>
+        `,
+        groupBy: ["properties.property_selection"],
+    });
+
+    expect(queryAllTexts(`.o_group_name`)).toEqual(["Alpha", "Charlie", "beta", "delta"]);
+});
+
 test(`Properties: tags`, async () => {
     const clickFieldDropdownItem = async (fieldName, itemContent, options) => {
         const dropdowns = queryAll(
