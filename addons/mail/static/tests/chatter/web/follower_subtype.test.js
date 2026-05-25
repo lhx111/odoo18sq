@@ -28,7 +28,7 @@ test("simplest layout of a followed subtype", async () => {
     await start();
     await openFormView("res.partner", serverState.partnerId);
     await click(".o-mail-Followers-button");
-    await click("[title='Edit subscription']");
+    await click("[title='Edit notification preferences']");
     await contains(
         `.o-mail-FollowerSubtypeDialog-subtype[data-follower-subtype-id='${subtypeId}'] label:text('TestSubtype')`
     );
@@ -52,7 +52,7 @@ test("simplest layout of a not followed subtype", async () => {
     await start();
     await openFormView("res.partner", serverState.partnerId);
     await click(".o-mail-Followers-button");
-    await click("[title='Edit subscription']");
+    await click("[title='Edit notification preferences']");
     await contains(
         `.o-mail-FollowerSubtypeDialog-subtype[data-follower-subtype-id='${subtypeId}'] input[type='checkbox']:not(:checked)`
     );
@@ -73,7 +73,7 @@ test("toggle follower subtype checkbox", async () => {
     await start();
     await openFormView("res.partner", serverState.partnerId);
     await click(".o-mail-Followers-button");
-    await click("[title='Edit subscription']");
+    await click("[title='Edit notification preferences']");
     await contains(
         `.o-mail-FollowerSubtypeDialog-subtype[data-follower-subtype-id='${subtypeId}'] input[type='checkbox']:not(:checked)`
     );
@@ -111,7 +111,7 @@ test("follower subtype apply", async () => {
     await start();
     await openFormView("res.partner", serverState.partnerId);
     await click(".o-mail-Followers-button");
-    await click("[title='Edit subscription']");
+    await click("[title='Edit notification preferences']");
     await contains(
         `.o-mail-FollowerSubtypeDialog-subtype[data-follower-subtype-id='${subtypeId1}'] input[type='checkbox']:checked`
     );
@@ -130,8 +130,6 @@ test("follower subtype apply", async () => {
     await contains(
         `.o-mail-FollowerSubtypeDialog-subtype[data-follower-subtype-id='${subtypeId2}'] input[type='checkbox']:checked`
     );
-    await click(".modal-footer button:text('Apply')");
-    await contains(
-        ".o_notification:text('The subscription preferences were successfully applied.')"
-    );
+    await click(".modal-footer button:text('Update Notifications')");
+    await contains(".o_notification:text('Notification preferences updated.')");
 });
