@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="website_auth_login" inherit_id="web.login" name="Website Login Warning">
+        <xpath expr="//div[hasclass('oe_login_buttons')]/button[@type='submit']" position="before">
+            <p class="alert alert-warning css_editable_mode_hidden" t-if="not request.env.user._is_public()" role="alert">
+                You are already logged in.
+            </p>
+        </xpath>
+        <xpath expr="//div[hasclass('oe_login_buttons')]/button[@type='submit']" position="attributes">
+            <attribute name="t-att-disabled">not request.env.user._is_public()</attribute>
+        </xpath>
+    </template>
+
+    <template id="website_auth_signup" inherit_id="auth_signup.signup" name="Website Signup Warning">
+        <xpath expr="//div[hasclass('oe_login_buttons')]/button[@type='submit']" position="before">
+            <p class="alert alert-warning css_editable_mode_hidden" t-if="not request.env.user._is_public()" role="alert">
+                You are already signed in.
+            </p>
+        </xpath>
+        <xpath expr="//div[hasclass('oe_login_buttons')]/button[@type='submit']" position="attributes">
+            <attribute name="t-att-disabled">not request.env.user._is_public()</attribute>
+        </xpath>
+    </template>
+</odoo>
