@@ -1,0 +1,8 @@
+$o-mail-WelcomePage-description-maxHeight: 7.5rem !default;
+
+.o-mail-WelcomePage-description {
+    &.o-isUnfolded {
+        max-height: $o-mail-WelcomePage-description-maxHeight;
+        scrollbar-width: thin;
+    }
+}
