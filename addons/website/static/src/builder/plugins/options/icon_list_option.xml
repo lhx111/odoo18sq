@@ -8,11 +8,11 @@
         </BuilderButton>
     </BuilderRow>
 
-    <BuilderRow label.translate="Color" level="1">
+    <BuilderRow label.translate="Color" level="true">
         <BuilderColorPicker enabledTabs="['solid', 'custom']" styleAction="'--icon-list-icon-color'"/>
     </BuilderRow>
 
-    <BuilderRow label.translate="Background Color" level="1">
+    <BuilderRow label.translate="Background Color" level="true">
         <BuilderColorPicker enabledTabs="['solid', 'custom', 'gradient']" styleAction="'--icon-list-icon-bg-color'"/>
     </BuilderRow>
 </t>
