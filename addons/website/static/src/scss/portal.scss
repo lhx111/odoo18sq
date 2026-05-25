@@ -1,3 +1,25 @@
+// TODO DUAU: check with BVR for the style
+
+.row.o_portal_cards {
+    --o-portal-card-gap: var(--portal-card-gap, #{o-website-value('portal-card-gap')});
+    gap: var(--o-portal-card-gap);
+    margin-left: 0;
+    margin-right: 0;
+
+    > .o_portal_index_card {
+        margin-top: 0;
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    @include media-breakpoint-up(md) {
+        > .o_portal_index_card:not(.col-12) {
+            flex: 0 0 calc((100% - var(--o-portal-card-gap)) / 2);
+            width: calc((100% - var(--o-portal-card-gap)) / 2);
+        }
+    }
+}
+
 .o_portal_index_card > a:not(.alert) {
     @include o-apply-colors('portal-card');
     @include o-apply-colors('portal-card-custom');
