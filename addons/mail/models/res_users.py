@@ -443,6 +443,7 @@ class ResUsers(models.Model):
 
     def _store_main_user_fields(self, res: Store.FieldList):
         res.extend(["active", "partner_id", "share"])
+        res.many("role_ids", lambda res: res.extend(["color", "name", "sequence"]))
 
     def _store_im_status_fields(self, res: Store.FieldList):
         res.attr("im_status")
