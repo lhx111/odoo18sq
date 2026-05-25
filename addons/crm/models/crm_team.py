@@ -768,9 +768,8 @@ class CrmTeam(models.Model):
         return action
 
     def action_open_unassigned_opportunities(self):
-        action = self.action_open_opportunities()
-        context = self.env['crm.lead'].with_context(force_active_id=self.id)._evaluate_context_from_action(action)
-        action['context'] = context | {'search_default_unassigned': True}
+        action = self.env['ir.actions.actions']._for_xml_id('crm.crm_case_form_view_salesteams_unassigned')
+        action['help'] = self.env['ir.ui.view']._render_template('crm.crm_action_helper', values={'team': self})
         return action
 
     def _compute_dashboard_button_name(self):
